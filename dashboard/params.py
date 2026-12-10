@@ -106,7 +106,7 @@ BLOCKED_PARAMS = [
     p("blur", "Blur (px)", BLOCKED, 1, 100, 1, (4, 40, 1),
       "How soft the light and dark inside the person are. Low shows more of their shapes, high is a smooth cloud."),
     p("pixels", "Face pixels (px)", BLOCKED, 0, 80, 1, (0, 32, 1),
-      "Size of the coarse pixels around the face. Smaller ones show more of the face. 0 = none, only the blur."),
+      "Size of the coarse pixels around the face, which melt into the rest. Smaller ones show more of the face. 0 = none, only the blur."),
     p("body_pixels", "Body pixels (px)", BLOCKED, 0, 80, 1, (0, 32, 1),
       "The same for the rest of the body. Blur does nothing there then. 0 = none, only the blur."),
     p("detail", "Shading (%)", BLOCKED, 0, 200, 5, (0, 120, 5),
@@ -114,9 +114,10 @@ BLOCKED_PARAMS = [
     p("edge", "Edge softness (px)", BLOCKED, 0, 60, 1, (0, 30, 1),
       "How softly the shape fades into the picture around it, and into what the person holds. 0 = a sharp edge with a thin "
       "dark rim."),
-    p("lens", "Lens (%)", BLOCKED, 0, 100, 5, (0, 100, 5),
-      "Makes the whole picture look seen through the implant in Black Mirror: clear in the middle, with a fine grid, blur "
-      "and colour fringes towards the sides. 0 = off."),
+    p("glow", "Glow (%)", BLOCKED, 0, 100, 5, (0, 100, 5),
+      "How much the edge of the person shines, inwards and onto the picture around them. 0 = no glow."),
+    p("grid", "Background grid (%)", BLOCKED, 0, 100, 5, (0, 100, 5),
+      "A fine dark grid on the picture behind the person: none in the middle, more towards the sides. 0 = off."),
     p("confidence", "Object confidence (%)", BLOCKED, 3, 100, 1, (3, 60, 1),
       "How sure the Hailo must be that something in front of the person is an object. Lower keeps more held things visible, "
       "but it can then also take a piece of the person for an object and leave a hole there."),

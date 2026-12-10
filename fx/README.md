@@ -139,11 +139,12 @@ held things for half a second was tried and dropped the same day: it looked lagg
 | `noise` | off | `on` = TV noise inside the person |
 | `noise_level` | 50 | % of the shape that is noise |
 | `blur` | 15 | Softness in pixels |
-| `pixels` | 0 | Size of the coarse pixels around the face; 0 = none |
+| `pixels` | 15 | Size of the coarse pixels around the face, which melt downwards into the rest; 0 = none |
 | `body_pixels` | 0 | The same for the rest of the body; 0 = none, only the blur |
-| `detail` | 45 | How strong the light and dark inside are, %; 0 = flat |
-| `edge` | 1 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim |
-| `lens` | 60 | Grid, blur and colour fringes towards the sides of the whole picture, %; 0 = off |
+| `detail` | 100 | How strong the light and dark inside are, %; 0 = flat |
+| `edge` | 10 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim if `glow` is 0 |
+| `glow` | 40 | How much the edge shines, %; not onto recognised held things; 0 = off |
+| `grid` | 60 | Fine grid on the picture behind the person, towards the sides, %; 0 = off |
 | `confidence` | 15 | How sure the model must be of a held thing, %; lower = more stays visible, also by mistake |
 
 ## Mosh settings
