@@ -106,8 +106,8 @@ def face_weight(mask):
 
 
 class Flicker:
-    """The light of the shape, as a factor of BRIGHTNESS: normally 1, with sporadic glitches up to 1.3 (a quick flash, a
-    stutter of two or three, or a long one), and now and then a longer drop to 0.4. All at random moments."""
+    """The light of the shape, as a factor of BRIGHTNESS: normally 1, with sporadic quick glitches up to 1.3 (one to
+    three flashes) and sometimes none for a long while; now and then a drop to 0.4 for some seconds. All at random moments."""
     HIGH, LOW = 1.3, 0.4
     MOST = 3               # flashes in any second at most: faster strobing can be dangerous for people with epilepsy
 
@@ -118,18 +118,16 @@ class Flicker:
 
     def _plan(self):
         kind, length = _rng.random(), _rng.uniform
-        if kind < 0.12:
-            glitch = [(self.LOW, length(0.8, 2.2))]
-        elif kind < 0.55:
-            glitch = [(self.HIGH, length(0.05, 0.15))]
-        elif kind < 0.78:
-            glitch = []
-            for _ in range(_rng.integers(2, 4)):
-                glitch += [(self.HIGH, length(0.05, 0.12)), (1.0, length(0.05, 0.2))]
+        if kind < 0.10:
+            glitch = [(self.LOW, length(2.0, 6.0))]
         else:
-            glitch = [(self.HIGH, length(0.4, 1.3))]
-        # Mostly short pauses, sometimes a long quiet one.
-        return [(1.0, length(0.15, 0.9) if _rng.random() < 0.6 else length(1.2, 4.0))] + glitch
+            glitch = []
+            for _ in range(_rng.choice([1, 2, 3], p=[0.5, 0.25, 0.25])):
+                glitch += [(self.HIGH, length(0.04, 0.12)), (1.0, length(0.04, 0.3))]
+        # The pause before it: glitches close together, or a while apart, or nothing at all for a long time.
+        pause = _rng.random()
+        calm = length(0.1, 0.7) if pause < 0.55 else length(1.0, 3.5) if pause < 0.85 else length(6.0, 15.0)
+        return [(1.0, calm)] + glitch
 
     def __call__(self, now):
         if now >= self.until:
