@@ -1,0 +1,45 @@
+---
+name: vis
+description: Start, stop, switch or project the Panasonic camera feed, Hailo scripts (personface, pose, detect, seg, seg8, classify, depth, lowlight) and fx effects (ntsc, mosh, echo, mosh-person, mosh-background, trail, video-trail) on minima-cm5. Use when the user asks to start/run/stop/switch an effect, camera feed or Hailo script, show something on the projector/HDMI, or asks what is running.
+argument-hint: "[task | stop | status | show | hide]"
+---
+
+All tasks go through one launcher: `/home/norb0rg/vision/vis`. Run it with Bash; do not start the
+underlying scripts by hand.
+
+Map the user's words (or `$ARGUMENTS`) to one command:
+
+| User wants | Command |
+|---|---|
+| start/run an effect or script, e.g. "pose", "trail", "vhs look" (= ntsc) | `~/vision/vis start <task> [ntsc|heavy]` |
+| it on the projector / big screen | `~/vision/vis show [task]` (starts it if needed) |
+| close the projector window | `~/vision/vis hide` |
+| stop the effect | `~/vision/vis stop` (camera feed keeps running) |
+| stop everything | `~/vision/vis stop all` |
+| what's running | `~/vision/vis status` |
+| it doesn't work | `~/vision/vis log <task>` |
+| list tasks | `~/vision/vis list` |
+
+Facts:
+- `start` starts the camera feed first if needed and stops any other effect, because only one
+  Hailo/effect script should run at a time. If the projector window is open it switches to the new effect.
+- The fx effects (mosh, echo, mosh-person, mosh-background, trail) run WITHOUT the VHS look by default.
+  Turn it on with a word at the END: `vis start trail ntsc` (default look), `vis start mosh heavy` (strong look,
+  any preset in fx/presets). `ntsc` itself is the VHS look; `vis start ntsc heavy` picks its preset.
+  The Hailo scripts have no VHS look. Starting a task that already runs restarts it with the new look.
+- `mosh-person` / `mosh-background` take settings as name=value at the end, e.g.
+  `vis start mosh-person quality=12 repeat=6 block=2` (block = bigger blocks). The list with what each does: ~/vision/fx/README.md, "Mosh settings".
+- `video-trail` (fx/video_trail.py): the person + a trail of copies in real colours on top of the newest video in
+  ~/Videos (sound plays too); magenta copies: `vis start video-trail magenta`;
+  another video: `VIDEO_FILE=/path ~/vision/vis start video-trail`.
+- Karaoke (the score rows from the PDF, four at a time, + a big lyric line with the sung word in acid yellow-green, + click track) over trail, video-trail, mosh-person,
+  mosh-background: `vis show video-trail karaoke [tempo=150] [lead=0.5]`. Details: ~/vision/karaoke/README.md.
+- Starting a task takes up to ~40 s before its stream is up. Report the view URL the command prints.
+- Only the Panasonic camera is used. The Sony camera is retired; the Camera Module 3 (`~/vision/picam`)
+  has no task here.
+- On failure, show the log lines and stop. Don't edit scripts unless the user asks.
+
+## Dashboard
+Web page at http://minima-cm5.local:8080 (user service `vis-dashboard`, ~/vision/dashboard/). It runs vis for every
+button: effects with options, projector on/off, stop, live preview. After changing vis tasks or options, also update
+TASKS in ~/vision/dashboard/dashboard.py (and params.py there for settings, ranges and info texts) and restart it: `systemctl --user restart vis-dashboard`.

@@ -1,0 +1,65 @@
+# vis dashboard
+
+A web page for switching the camera effects from a PC or phone, while the video streams from the Pi.
+
+**Open:** http://minima-cm5.local:8080. The name works on whatever network the Pi is on. If a PC can't find
+the name, use the Pi's address instead: `hostname -I` on the Pi.
+
+**What it does:**
+
+- Pick an effect, set its options (video, magenta, mosh settings), then press Start.
+- Settings are sliders. A faded value is the default; the recommended range is to the right. The (i) beside a setting
+  explains it on hover, the (i) at Effects and at Hailo explain those in short, and the (i) on the Options box explains the chosen effect with
+  all its settings. Options are remembered per effect in the browser; "Reset to defaults" clears them.
+- The settings, their ranges and (i) texts are in `params.py`. The defaults are read from the effect scripts.
+- "Karaoke" has its own box and works on everything. In Live, "Show lyrics" switches at once. Tempo, intro
+  and lead are used when the song starts; "Restart song" starts it again with the new values.
+- "VHS look" is one setting for everything. In Live it applies at once.
+- The keys Hold, Hold preview and Live decide what happens when something is changed while an effect runs (a slider counts when it is let go):
+  - **Hold** (default): nothing changes until Start is pressed.
+  - **Hold preview**: pick another effect, or change options, and see it on the page only; Start puts it on the
+    projector. It really runs next to the one on the projector, without lyrics or VHS look, and costs CPU. Two effects
+    that need different Hailo models can't run together; the page says so. Details: ../fx/README.md, "Preview".
+  - **Live**: changes are applied at once, including changes that were waiting.
+- Karaoke and VHS look changes wait for Start in both hold modes.
+- Picking another effect waits for Start in all three modes.
+- Start on the effect that already runs applies the waiting changes without restarting it. This works for Mosh person,
+  Mosh background and Video trail, the effects with options. Start on another effect switches to it.
+- "Projector feed" is a switch: on = also shown full screen on the Pi. It acts at once.
+- "Camera feed" is a switch. Every effect needs the camera, so switching it off stops everything (it asks first when an
+  effect is running). Switching it on shows the camera, with the karaoke and VHS look that are set.
+- The timer is how long the camera feed has been running without a restart.
+- Start and Stop in the Visuals box are for the effect. After Stop the projector goes back to the camera.
+  Stop all also takes the karaoke and the VHS look off the plain camera. Neither stops the camera.
+- The Hailo list is hidden until an effect is chosen; Show / Hide opens or closes it by hand.
+- A green light = running. Segmentation (v8) also lights up when a person effect uses it.
+- Clicking the chosen effect again un-chooses it; Start then shows only the camera.
+- Above the preview: CPU load, CPU temperature with the fan speed, and Hailo temperature; in the camera box: the frame rates of the camera and of the effect. Every 2 seconds (`monitor.py`). Green =
+  fine, yellow = raised, orange = high, red = limiting (the Pi slows down at 80 °C, the Hailo at 104 °C). The limits are
+  `LEVELS` in `index.html`. It pauses when no page
+  is open.
+- Options, Karaoke and VHS look are drop-down boxes; the browser remembers which ones are open.
+- The line under the preview's title says whether a change is in use: yellow = being applied, orange = waits for Start,
+  green = applied, red = it failed. For options, "Applied" means the effect itself has said so in its log (`Changed:`).
+- "Error log" shows the three latest problems: low voltage, the Pi or the Hailo slowing itself down, weak or lost Wi-Fi
+  (checked every 5 seconds, also while no page is open; `_run_health` in `monitor.py`), and effects that failed to start.
+  Red = wrong now. The list is kept in `run/errors.json`.
+- The preview plays the running stream (MediaMTX WebRTC on port 8889).
+- Every button runs `~/vision/vis`, so the command line and the page always agree.
+
+**Service:** it runs as the user service `vis-dashboard` and starts at boot.
+
+    systemctl --user status vis-dashboard      # running?
+    systemctl --user restart vis-dashboard     # after editing dashboard.py or params.py (index.html needs only a page reload)
+    journalctl --user -u vis-dashboard         # its log
+
+Restarting or stopping the service leaves running effects alone (`KillMode=process`).
+
+**Security:** there is no password. Anyone on the same network can open it.
+
+**Another Wi-Fi (venue):** the Pi must know the network first. With the Pi on any network you can reach:
+
+    sudo nmcli dev wifi connect "Venue SSID" password "the password"
+
+The Pi keeps the network and joins it by itself next time. List the known networks with `nmcli connection show`.
+Public Wi-Fi often blocks devices from reaching each other; then use the PC's own hotspot, or a cable.

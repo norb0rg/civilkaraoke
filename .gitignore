@@ -1,0 +1,11 @@
+# Big or re-creatable
+/models/
+/.venv/
+target/
+__pycache__/
+/karaoke/cache/
+
+# Changes every time something runs
+/logs/
+/run/
+*.log

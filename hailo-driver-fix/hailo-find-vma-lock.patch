@@ -1,0 +1,62 @@
+diff -ru a/linux/vdma/memory.c b/linux/vdma/memory.c
+--- a/linux/vdma/memory.c	2026-12-10 16:45:47.985921248 +0100
++++ b/linux/vdma/memory.c	2026-12-10 16:45:48.014008151 +0100
+@@ -156,6 +156,7 @@
+     struct sg_table sgt = {0};
+     struct vm_area_struct *vma = NULL;
+     bool is_mmio = false;
++    bool mmap_locked = false;
+     struct hailo_dmabuf_info dmabuf_info = {0};
+     uintptr_t dmabuf_from_pointer_addr = 0;
+ 
+@@ -167,6 +168,9 @@
+     }
+ 
+     if (HAILO_DMA_DMABUF_BUFFER != buffer_type) {
++        // find_vma requires the mmap lock, and the vma is only valid while the lock is held
++        mmap_read_lock(current->mm);
++        mmap_locked = true;
+         vma = find_vma(current->mm, addr_or_fd);
+         if (IS_ENABLED(HAILO_SUPPORT_MMIO_DMA_MAPPING)) {
+             if (NULL == vma) {
+@@ -188,11 +192,19 @@
+             dmabuf_from_pointer_addr = addr_or_fd;
+             addr_or_fd = ret;
+         }
++
++        // Only the MMIO path below still uses the vma. The other paths must run unlocked
++        // (prepare_sg_table takes the mmap lock by itself).
++        if (!IS_ENABLED(HAILO_SUPPORT_MMIO_DMA_MAPPING) || (HAILO_DMA_DMABUF_BUFFER == buffer_type) ||
++            (MMIO_AND_NO_PAGES_VMA_MASK != (vma->vm_flags & MMIO_AND_NO_PAGES_VMA_MASK))) {
++            mmap_read_unlock(current->mm);
++            mmap_locked = false;
++            vma = NULL;
++        }
+     }
+ 
+     // TODO: is MMIO DMA MAPPINGS STILL needed after dmabuf
+-    if (IS_ENABLED(HAILO_SUPPORT_MMIO_DMA_MAPPING) && (HAILO_DMA_DMABUF_BUFFER != buffer_type) &&
+-        (MMIO_AND_NO_PAGES_VMA_MASK == (vma->vm_flags & MMIO_AND_NO_PAGES_VMA_MASK))) {
++    if (IS_ENABLED(HAILO_SUPPORT_MMIO_DMA_MAPPING) && mmap_locked) {
+         // user_address represents memory mapped I/O and isn't backed by 'struct page' (only by pure pfn)
+         if (NULL != low_mem_driver_allocated_buffer) {
+             // low_mem_driver_allocated_buffer are backed by regular 'struct page' addresses, just in low memory
+@@ -206,6 +218,8 @@
+             dev_err(dev, "failed to map mmio address %d\n", ret);
+             goto free_buffer_struct;
+         }
++        mmap_read_unlock(current->mm);
++        mmap_locked = false;
+         is_mmio = true;
+     } else if (HAILO_DMA_DMABUF_BUFFER == buffer_type) {
+         // Content user_address in case of dmabuf is fd - for now
+@@ -252,6 +266,9 @@
+ free_buffer_struct:
+     kfree(mapped_buffer);
+ cleanup:
++    if (mmap_locked) {
++        mmap_read_unlock(current->mm);
++    }
+     return ERR_PTR(ret);
+ }
+ 

@@ -1,0 +1,14 @@
+[package]
+name = "ntsc-live"
+version = "0.1.0"
+edition = "2024"
+description = "Live NTSC/VHS effect: raw RGB frames on stdin -> ntsc-rs -> raw RGB frames on stdout"
+
+[dependencies]
+# ntsc-rs core library (MIT OR ISC OR Apache-2.0), pinned to a known commit
+ntsc-rs = { git = "https://github.com/ntsc-rs/ntsc-rs", rev = "8cfc51014092a6dc1da5eb0217bb9ae6516b124e" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,27 @@
+[Unit]
+Description=Sony camera -> Hailo YOLOv8 segmentation -> RTSP /seg8
+# Reads the MJPEG feed from the sony-cam user service; the script reconnects if it's not up yet.
+After=network-online.target mediamtx.service
+Wants=network-online.target
+# All these models need the Hailo chip, so starting one stops the others.
+Conflicts=sony-pose.service sony-seg.service sony-personface.service sony-follow.service
+
+[Service]
+User=norb0rg
+WorkingDirectory=/home/norb0rg/vision/sony
+Environment=HAILORT_LOGGER_PATH=/home/norb0rg/.hailo/hailort
+ExecStart=/home/norb0rg/vision/.venv/bin/python -u sony_seg8_stream.py
+Restart=on-failure
+RestartSec=3
+
+# Win the CPU over VS Code, Claude and other background work (default weight is 100).
+CPUWeight=1000
+Nice=-5
+
+# Ctrl+C equivalent, so the script closes the camera and ffmpeg cleanly.
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target
