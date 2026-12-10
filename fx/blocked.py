@@ -16,7 +16,7 @@ but it often leaves those out of the outline by itself, and with a low CONFIDENC
 is just as good. Every frame is decided on its own: remembering held things for a moment was tried and looked laggy.
 
 The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light; coarse
-pixels around the face; a thin dark rim. NOISE puts black-and-white TV noise over it.
+pixels around the face and smaller ones on the body; a thin dark rim. NOISE puts black-and-white TV noise over it.
 """
 
 import os
@@ -36,7 +36,7 @@ DEFAULTS = SimpleNamespace(
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=15,           # how soft, in pixels; higher = fewer details left
     PIXELS=15,         # size of the coarse pixels around the face; 0 = none
-    BODY_PIXELS=0,     # the same for the rest of the body; 0 = none, only the blur
+    BODY_PIXELS=8,     # the same for the rest of the body, smaller; 0 = none, only the blur
     DETAIL=25,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
     EDGE=6,            # softness of the edge, in pixels; 0 = sharp
