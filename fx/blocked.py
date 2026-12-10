@@ -16,7 +16,7 @@ but it often leaves those out of the outline by itself, and with a low CONFIDENC
 is just as good. Every frame is decided on its own: remembering held things for a moment was tried and looked laggy.
 
 The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light. Coarse
-see-through pixels lie on the face, smaller ones on the body. The edge is soft and shines a little (GLOW), onto the picture around it
+see-through pixels lie on the face. The edge is soft and shines a little (GLOW), onto the picture around it
 but not onto what the person holds. GRID puts a fine grid on the picture behind them. NOISE puts TV noise over the shape.
 """
 
@@ -37,8 +37,7 @@ DEFAULTS = SimpleNamespace(
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=18,           # how soft, in pixels; higher = fewer details left
     PIXELS=26,         # size of the coarse pixels around the face; 0 = none
-    PIXEL_STRENGTH=50, # how clearly the pixels show, in %; lower = more see-through, into the soft shape
-    BODY_PIXELS=0,     # the same for the rest of the body, smaller; 0 = none, only the blur
+    PIXEL_STRENGTH=50, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
     DETAIL=80,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=3,      # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
     BRIGHTNESS=100,    # how light the whole shape and its glow are, in %
@@ -53,8 +52,6 @@ NOISE_COLORS = {"white": (255, 255, 255), "red": (70, 50, 235)}    # the light d
 BASE = {"white": 0.7,   "red": 0.5}             # where between those an average part of the person is
 RIM = 0.6              # how much darker the picture is right outside the shape (0 = no rim); only with a sharp edge, no glow
 FLICKER = True         # the light of the shape flickers by itself, see class Flicker
-FLICKER_COLORS = True  # TEST: flashes red and dark moments blue; False = only lighter and darker
-FLASH_TINT, DARK_TINT = (0.12, 0.12, 1.0), (1.0, 0.35, 0.12)      # BGR
 GRID_STEP = 4          # pixels between the lines of the grid
 GLOW_SIZE = 16         # how far the glow reaches, in pixels (it fades out over about twice this)
 MIN_AREA = 200         # pixels; smaller person outlines are ignored
@@ -115,15 +112,20 @@ class Flicker:
 
     def __init__(self):
         self.level, self.until = 1.0, 0.0
-        self.next_dark = time.monotonic() + 5
+        self.next_dark = time.monotonic() + self._until_dark()
         self.steps = []        # what comes next: (level, seconds)
         self.flashes = []      # when the last ones started
+
+    def _until_dark(self):
+        """Seconds of light before it gets dark again: about 11 on average, for four dark spells a minute. Deliberately
+        uneven, so that there is no rhythm: a third come right after the last one, others after up to 45 seconds."""
+        return _rng.uniform(0.3, 3.0) if _rng.random() < 0.35 else min(1.0 + _rng.exponential(16.0), 45.0)
 
     def _plan(self, now):
         length = _rng.uniform
         if now >= self.next_dark:
-            dark = length(2.0, 6.0)
-            self.next_dark = now + dark + length(3.0, 12.0)         # about five a minute
+            dark = length(1.0, 6.0)
+            self.next_dark = now + dark + self._until_dark()
             return [(self.LOW, dark)]
         glitch = []
         for _ in range(_rng.choice([1, 2, 3], p=[0.5, 0.25, 0.25])):
@@ -226,9 +228,7 @@ def make_effect(s):
             area = (top, bottom, left, right)
             return cv2.addWeighted(full(soft, *area), 1 - s.PIXEL_STRENGTH / 100, blocks, s.PIXEL_STRENGTH / 100, 0) + full(lift, *area)
 
-        if s.BODY_PIXELS >= 2:
-            tone = pixels(int(s.BODY_PIXELS), 0, high, 0, wide)
-        if s.PIXELS >= 2 and s.PIXELS != s.BODY_PIXELS:
+        if s.PIXELS >= 2:
             face = np.zeros_like(tone)
             fy, fx = y - roi[0].start, x - roi[1].start
             face[fy:fy + h, fx:fx + w] = face_weight(mask[y:y + h, x:x + w])
@@ -286,9 +286,7 @@ def make_effect(s):
             if masks:
                 state["seen"] = now
         out = grid(frame, s.GRID) if s.GRID > 0 else frame.copy()
-        level = flicker(now) if FLICKER else 1.0       # the same for everybody
-        tint = FLASH_TINT if level > 1 else DARK_TINT if level < 1 else (1.0, 1.0, 1.0)
-        light_level = np.array(tint if FLICKER_COLORS else (1.0, 1.0, 1.0), dtype=np.float32) * (s.BRIGHTNESS / 100 * level)
+        light_level = s.BRIGHTNESS / 100 * (flicker(now) if FLICKER else 1.0)      # the same for everybody
         for mask, held in sorted(state["masks"], key=lambda pair: cv2.countNonZero(pair[0])):      # the biggest, so probably nearest, on top
             if cv2.countNonZero(mask) >= MIN_AREA:
                 cover(out, frame, mask, held, light_level)
