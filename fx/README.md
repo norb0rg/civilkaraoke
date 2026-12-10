@@ -21,7 +21,7 @@ without the look stays available. The effects contain no VHS code. What that mea
   effect → karaoke (`../karaoke/karaoke_stream.py`) → VHS look.
 - For `mosh` the look now lies on top of the mosh, instead of being moshed along with the picture.
 - With the look on there is one extra encode/decode, so more delay and CPU. With it off there is no cost.
-- Not yet tried on live video. The versions from before are in `~/vision/backups/2026-12-10-before-vhs-split`.
+- Not yet tried on live video. The versions from before are in Git: `git show old-snapshots:backups/2026-12-10-before-vhs-split/<file>`.
 
 Datamoshing the whole picture:
 

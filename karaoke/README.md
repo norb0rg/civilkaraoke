@@ -22,7 +22,7 @@ vis karaoke on tempo=120 intro=35
 
 - The song starts a few seconds after the effect, once its stream is up; for `video-trail` adjust `intro=` for that.
 - It costs one extra encode/decode, so a little more delay: raise `lead=` if the lyrics look late.
-- Not yet tried on live video. The versions from before are in `~/vision/backups/2026-12-10-before-karaoke-split`.
+- Not yet tried on live video. The versions from before are in Git: `git show old-snapshots:backups/2026-12-10-before-karaoke-split/<file>`.
 - To replace the karaoke, keep a `Karaoke(width, height)` with `start()`, `overlay(picture)` and `stop()`.
 
 **Scrolling (`SCROLL = True`, the default again):** all 22 rows stacked like one long strip that scrolls upward with the
