@@ -35,14 +35,15 @@ DEFAULTS = SimpleNamespace(
     COLOR="white",     # "white" or "red"
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
-    BLUR=15,           # how soft, in pixels; higher = fewer details left
-    PIXELS=15,         # size of the coarse pixels around the face; 0 = none
+    BLUR=20,           # how soft, in pixels; higher = fewer details left
+    PIXELS=18,         # size of the coarse pixels around the face; 0 = none
+    PIXEL_STRENGTH=50, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
     BODY_PIXELS=0,     # the same for the rest of the body; 0 = none, only the blur
     DETAIL=100,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
-    EDGE=10,           # softness of the edge, in pixels; 0 = sharp
-    GLOW=40,           # how much the edge shines, in %; 0 = not
-    GRID=60,           # how strong the grid on the picture behind is, towards the sides, in %; 0 = none
+    EDGE=4,            # softness of the edge, in pixels; 0 = sharp
+    GLOW=25,           # how much the edge shines, in %; 0 = not
+    GRID=50,           # how strong the grid on the picture behind is, towards the sides, in %; 0 = none
 )
 CHOICES = {"COLOR": ("white", "red"), "NOISE": ("on", "off")}
 # From the darkest to the lightest part of the shape, BGR.
@@ -173,7 +174,7 @@ def make_effect(s):
             step = int(s.PIXELS)
             blocks = cv2.GaussianBlur(coarse(step), (0, 0), step * 0.1)
             face = cv2.GaussianBlur(face, (0, 0), step * 0.4)
-            tone = tone + (blocks - tone) * face
+            tone = tone + (blocks - tone) * face * (s.PIXEL_STRENGTH / 100)
         tone = BASE[s.COLOR] + (tone - mean) / spread * (0.42 * s.DETAIL / 100)
         if s.GLOW > 0:
             # 1 deep inside, about a half at the edge, 0 far outside. Worked out small: it is only a soft light.

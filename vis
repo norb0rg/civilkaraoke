@@ -11,7 +11,7 @@
 #   vis status               what is running, with its view URL
 #                            mosh-person also takes settings: area=person|inside|background quality=12 repeat=6 ...
 #                            body-swap too: show=person|all where=inside|outside boxes=4 box_size=15 pace=0.8 shift=100 back=3 normal=25
-#                            blocked too: color=white|red noise=on|off noise_level=50 blur=15 pixels=15 body_pixels=0 detail=100 edge=10 glow=40 grid=60 confidence=15
+#                            blocked too: color=white|red noise=on|off noise_level=50 blur=20 pixels=18 pixel_strength=50 body_pixels=0 detail=100 edge=4 glow=25 grid=50 confidence=15
 #                            (mosh-background is short for: mosh-person area=background)
 #                            karaoke = also start the karaoke on it (any task); takes tempo= intro= lead=
 #   vis karaoke on|off [tempo=100] [intro=35] [lead=0.5]
@@ -287,7 +287,7 @@ case "$1" in
     echo "  area = what is moshed: person, inside (only inside the outline) or background"
     echo "  (trail bg_trail grow feather cycle reset_fade keyint repeat quality corrupt block fade bg_fade glitch heal_scramble)"
     echo "body-swap: show=person|all (all = also the wall) where=inside|outside (the strips) boxes=4 box_size=15 pace=0.8 shift=100 back=3 normal=25"
-    echo "blocked: color=white|red noise=on|off noise_level=50 blur=15 pixels=15 body_pixels=0 detail=100 edge=10 glow=40 grid=60 confidence=15"
+    echo "blocked: color=white|red noise=on|off noise_level=50 blur=20 pixels=18 pixel_strength=50 body_pixels=0 detail=100 edge=4 glow=25 grid=50 confidence=15"
     ;;
   start)
     task=$2; shift 2; look=off; karaoke=off  # default: no VHS look, no karaoke

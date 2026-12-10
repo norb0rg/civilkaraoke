@@ -138,13 +138,14 @@ held things for half a second was tried and dropped the same day: it looked lagg
 | `color` | white | `white` or `red` |
 | `noise` | off | `on` = TV noise inside the person |
 | `noise_level` | 50 | % of the shape that is noise |
-| `blur` | 15 | Softness in pixels |
-| `pixels` | 15 | Size of the coarse pixels around the face, which fade into the rest; 0 = none |
+| `blur` | 20 | Softness in pixels |
+| `pixels` | 18 | Size of the coarse pixels around the face, which fade into the rest; 0 = none |
+| `pixel_strength` | 50 | How clearly the face pixels show, %; lower = more see-through |
 | `body_pixels` | 0 | The same for the rest of the body; 0 = none, only the blur |
 | `detail` | 100 | How strong the light and dark inside are, %; 0 = flat |
-| `edge` | 10 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim if `glow` is 0 |
-| `glow` | 40 | How much the edge shines, %; not onto recognised held things; 0 = off |
-| `grid` | 60 | Fine grid on the picture behind the person, towards the sides, %; 0 = off |
+| `edge` | 4 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim if `glow` is 0 |
+| `glow` | 25 | How much the edge shines, %; not onto recognised held things; 0 = off |
+| `grid` | 50 | Fine grid on the picture behind the person, towards the sides, %; 0 = off |
 | `confidence` | 15 | How sure the model must be of a held thing, %; lower = more stays visible, also by mistake |
 
 ## Mosh settings
