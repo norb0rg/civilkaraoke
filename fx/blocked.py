@@ -53,6 +53,8 @@ NOISE_COLORS = {"white": (255, 255, 255), "red": (70, 50, 235)}    # the light d
 BASE = {"white": 0.7,   "red": 0.5}             # where between those an average part of the person is
 RIM = 0.6              # how much darker the picture is right outside the shape (0 = no rim); only with a sharp edge, no glow
 FLICKER = True         # the light of the shape flickers by itself, see class Flicker
+FLICKER_COLORS = True  # TEST: flashes red and dark moments blue; False = only lighter and darker
+FLASH_TINT, DARK_TINT = (0.12, 0.12, 1.0), (1.0, 0.35, 0.12)      # BGR
 GRID_STEP = 4          # pixels between the lines of the grid
 GLOW_SIZE = 16         # how far the glow reaches, in pixels (it fades out over about twice this)
 MIN_AREA = 200         # pixels; smaller person outlines are ignored
@@ -113,26 +115,30 @@ class Flicker:
 
     def __init__(self):
         self.level, self.until = 1.0, 0.0
+        self.next_dark = time.monotonic() + 5
         self.steps = []        # what comes next: (level, seconds)
         self.flashes = []      # when the last ones started
 
-    def _plan(self):
-        kind, length = _rng.random(), _rng.uniform
-        if kind < 0.10:
-            glitch = [(self.LOW, length(2.0, 6.0))]
-        else:
-            glitch = []
-            for _ in range(_rng.choice([1, 2, 3], p=[0.5, 0.25, 0.25])):
-                glitch += [(self.HIGH, length(0.04, 0.12)), (1.0, length(0.04, 0.3))]
+    def _plan(self, now):
+        length = _rng.uniform
+        if now >= self.next_dark:
+            dark = length(2.0, 6.0)
+            self.next_dark = now + dark + length(3.0, 12.0)         # about five a minute
+            return [(self.LOW, dark)]
+        glitch = []
+        for _ in range(_rng.choice([1, 2, 3], p=[0.5, 0.25, 0.25])):
+            glitch += [(self.HIGH, length(0.04, 0.12)), (1.0, length(0.04, 0.3))]
         # The pause before it: glitches close together, or a while apart, or nothing at all for a long time.
         pause = _rng.random()
         calm = length(0.1, 0.7) if pause < 0.55 else length(1.0, 3.5) if pause < 0.85 else length(6.0, 15.0)
+        if now + calm >= self.next_dark:
+            return [(1.0, max(self.next_dark - now, 0.05))]
         return [(1.0, calm)] + glitch
 
     def __call__(self, now):
         if now >= self.until:
             if not self.steps:
-                self.steps = self._plan()
+                self.steps = self._plan(now)
             self.flashes = [when for when in self.flashes if now - when < 1.0]
             if self.steps[0][0] != 1.0 and self.level == 1.0 and len(self.flashes) >= self.MOST:
                 return self.level                       # wait until there have been few enough
@@ -170,18 +176,17 @@ def make_effect(s):
     static = cv2.resize(_rng.random((400, 500), dtype=np.float32), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
 
     def cover(out, frame, mask, held, light_level):
-        height, width = mask.shape
-        x, y, w, h = cv2.boundingRect(mask)
+        """Draws the shape over one person. What is soft anyway (the clouds, the glow) is worked out SMALL times smaller."""
         roi = fxlib.mask_roi(mask, max(3 + int(1.5 * s.EDGE), 2 * GLOW_SIZE + 8 if s.GLOW > 0 else 0))
+        x, y, w, h = cv2.boundingRect(mask)
         m = mask[roi]
-        weight = m.astype(np.float32)
         high, wide = m.shape
-        gray = cv2.cvtColor(frame[roi], cv2.COLOR_BGR2GRAY).astype(np.float32)
+        gray = cv2.cvtColor(frame[roi], cv2.COLOR_BGR2GRAY)
+        gray = cv2.multiply(gray, m)                    # the person alone, so that the background doesn't leak in
 
-        # Blurred light and dark of the person alone: the weights keep the background from leaking in.
         size = (max(wide // SMALL, 1), max(high // SMALL, 1))
-        light = cv2.resize(gray * weight, size, interpolation=cv2.INTER_AREA)
-        amount = cv2.resize(weight, size, interpolation=cv2.INTER_AREA)
+        light = cv2.resize(gray, size, interpolation=cv2.INTER_AREA).astype(np.float32)
+        amount = cv2.resize(m * np.uint8(255), size, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
         sigma = max(s.BLUR / SMALL, 0.3)
         edge = dict(borderType=cv2.BORDER_CONSTANT)
         # The bit of average keeps a soft edge, which reaches outside the outline, from turning dark.
@@ -192,55 +197,72 @@ def make_effect(s):
         if not inside.any():
             return
         mean, spread = float(soft[inside].mean()), max(float(soft[inside].std()), 8.0)
-        tone = cv2.resize(soft, (wide, high), interpolation=cv2.INTER_LINEAR)
+        contrast = 0.42 * s.DETAIL / 100 / spread
+        # From here on light and dark are 0..1, in the range between the two COLORS.
+        soft = BASE[s.COLOR] + (soft - mean) * contrast
+        if s.GLOW > 0:
+            # 1 deep inside, about a half at the edge, 0 far outside.
+            near = cv2.GaussianBlur(amount, (0, 0), GLOW_SIZE / SMALL, **edge)
+            lift = (1.0 - near) * (0.5 * s.GLOW / 100)               # the shape is lightest along its edge
+        else:
+            lift = np.zeros_like(soft)
+        full = lambda small, top, bottom, left, right: cv2.resize(small, (wide, high), interpolation=cv2.INTER_LINEAR)[top:bottom, left:right]
+        tone = cv2.resize(soft + lift, (wide, high), interpolation=cv2.INTER_LINEAR)
 
-        def coarse(step):
-            """The person in coarse pixels, on a grid that is fixed to the picture, so that they don't swim."""
-            px, py = roi[1].start % step, roi[0].start % step
-            grid = ((wide + px + step - 1) // step, (high + py + step - 1) // step)
-            full = cv2.copyMakeBorder(gray * weight, py, grid[1] * step - high - py, px, grid[0] * step - wide - px, cv2.BORDER_CONSTANT)
-            part = cv2.copyMakeBorder(weight, py, grid[1] * step - high - py, px, grid[0] * step - wide - px, cv2.BORDER_CONSTANT)
-            blocks = ((cv2.resize(full, grid, interpolation=cv2.INTER_AREA) + 1e-3 * average)
-                      / (cv2.resize(part, grid, interpolation=cv2.INTER_AREA) + 1e-3))
-            return cv2.resize(blocks, None, fx=step, fy=step, interpolation=cv2.INTER_NEAREST)[py:py + high, px:px + wide]
+        def pixels(step, top, bottom, left, right):
+            """Coarse pixels for a part of the shape: clear blocks with slightly soft sides, partly see-through. Their grid is
+            fixed to the picture, so that they don't swim."""
+            px, py = (roi[1].start + left) % step, (roi[0].start + top) % step
+            tall, broad = bottom - top, right - left
+            grid_size = ((broad + px + step - 1) // step, (tall + py + step - 1) // step)
+            pad = (py, grid_size[1] * step - tall - py, px, grid_size[0] * step - broad - px, cv2.BORDER_CONSTANT)
+            whole = cv2.copyMakeBorder(gray[top:bottom, left:right], *pad)
+            part = cv2.copyMakeBorder(m[top:bottom, left:right] * np.uint8(255), *pad)
+            blocks = ((cv2.resize(whole, grid_size, interpolation=cv2.INTER_AREA).astype(np.float32) + 1e-3 * average)
+                      / (cv2.resize(part, grid_size, interpolation=cv2.INTER_AREA).astype(np.float32) / 255 + 1e-3))
+            blocks = BASE[s.COLOR] + (blocks - mean) * contrast
+            blocks = cv2.resize(blocks, None, fx=step, fy=step, interpolation=cv2.INTER_NEAREST)[py:py + tall, px:px + broad]
+            blocks = cv2.GaussianBlur(blocks, (0, 0), step * 0.1)
+            area = (top, bottom, left, right)
+            return cv2.addWeighted(full(soft, *area), 1 - s.PIXEL_STRENGTH / 100, blocks, s.PIXEL_STRENGTH / 100, 0) + full(lift, *area)
 
-        def see_through(step):
-            """Clear blocks with slightly soft sides, partly see-through, so that they sink into the soft shape."""
-            return soft_tone + (cv2.GaussianBlur(coarse(step), (0, 0), step * 0.1) - soft_tone) * (s.PIXEL_STRENGTH / 100)
-
-        soft_tone = tone
         if s.BODY_PIXELS >= 2:
-            tone = see_through(int(s.BODY_PIXELS))
+            tone = pixels(int(s.BODY_PIXELS), 0, high, 0, wide)
         if s.PIXELS >= 2 and s.PIXELS != s.BODY_PIXELS:
             face = np.zeros_like(tone)
             fy, fx = y - roi[0].start, x - roi[1].start
             face[fy:fy + h, fx:fx + w] = face_weight(mask[y:y + h, x:x + w])
-            face = cv2.GaussianBlur(face, (0, 0), s.PIXELS * 0.4)      # fades out into the rest of the shape
-            tone = tone + (see_through(int(s.PIXELS)) - tone) * face
-        tone = BASE[s.COLOR] + (tone - mean) / spread * (0.42 * s.DETAIL / 100)
-        if s.GLOW > 0:
-            # 1 deep inside, about a half at the edge, 0 far outside. Worked out small: it is only a soft light.
-            near = cv2.GaussianBlur(amount, (0, 0), GLOW_SIZE / SMALL, **edge)
-            near = cv2.resize(near, (wide, high), interpolation=cv2.INTER_LINEAR)
-            tone += (1.0 - near) * 0.5 * s.GLOW / 100       # the shape is lightest along its edge
-        tone = np.clip(tone, 0.0, 1.0)[..., None]
+            fx, fy, fw, fh = cv2.boundingRect((face > 0).astype(np.uint8))
+            pad = int(s.PIXELS * 1.2) + 1
+            top, bottom, left, right = max(fy - pad, 0), min(fy + fh + pad, high), max(fx - pad, 0), min(fx + fw + pad, wide)
+            face = cv2.GaussianBlur(face[top:bottom, left:right], (0, 0), s.PIXELS * 0.4)      # fades out into the rest
+            part = tone[top:bottom, left:right]
+            part += (pixels(int(s.PIXELS), top, bottom, left, right) - part) * face
+
+        # Light and dark to colours, through a table.
         dark, bright = (np.array(c, dtype=np.float32) for c in COLORS[s.COLOR])
-        shape = dark + (bright - dark) * tone
+        steps = np.linspace(0, 1, 256, dtype=np.float32)[:, None]
+        table = np.clip((dark + (bright - dark) * steps) * light_level, 0, 255).astype(np.uint8)
+        index = cv2.convertScaleAbs(np.maximum(tone, 0), alpha=255)
+        shape = cv2.LUT(cv2.merge((index, index, index)), table[None])
         if s.NOISE == "on":
             top, left = _rng.integers(static.shape[0]), _rng.integers(static.shape[1])     # another piece every frame
             noise = static[np.ix_((np.arange(high) + top) % static.shape[0], (np.arange(wide) + left) % static.shape[1])]
-            shape += (noise[..., None] * np.array(NOISE_COLORS[s.COLOR], dtype=np.float32) - shape) * (s.NOISE_LEVEL / 100)
-        shape = np.clip(shape * light_level, 0, 255).astype(np.uint8)
+            noise = np.clip(noise[..., None] * np.array(NOISE_COLORS[s.COLOR], dtype=np.float32) * light_level, 0, 255)
+            shape = cv2.addWeighted(shape, 1 - s.NOISE_LEVEL / 100, noise.astype(np.uint8), s.NOISE_LEVEL / 100, 0)
 
         dim = RIM * max(1.0 - s.EDGE / 8, 0.0) * max(1.0 - s.GLOW / 25, 0.0)     # no dark rim on a soft or shining edge
+        weight = m.astype(np.float32)
         if dim:
             rim = cv2.GaussianBlur(weight, (7, 7), 0) * dim
             out[roi] = (out[roi] * (1.0 - rim)[..., None]).astype(np.uint8)
         if s.GLOW > 0:
-            halo = np.minimum(near * 2, np.float32(1.0)) ** 2 * (0.9 * s.GLOW / 100) * (1 - held[roi])
-            light = np.empty_like(shape)
-            light[:] = np.uint8(np.minimum(bright * 1.03 * light_level, 255))
-            fxlib.blend(out[roi], light, halo.astype(np.float32))
+            halo = np.minimum(near * 2, np.float32(1.0)) ** 2 * np.float32(0.9 * s.GLOW / 100)
+            halo = cv2.resize(halo, (wide, high), interpolation=cv2.INTER_LINEAR)
+            halo[held[roi] > 0] = 0
+            shine = np.empty_like(shape)
+            shine[:] = np.clip(bright * 1.03 * light_level, 0, 255).astype(np.uint8)
+            fxlib.blend(out[roi], shine, halo)
         if s.EDGE >= 1:
             # Fades outwards only (twice the blur, and always 1 inside), so that the real person never shows at the edge.
             weight = np.maximum(np.minimum(cv2.GaussianBlur(weight, (0, 0), s.EDGE / 2) * 2, np.float32(1.0)), weight)
@@ -264,7 +286,9 @@ def make_effect(s):
             if masks:
                 state["seen"] = now
         out = grid(frame, s.GRID) if s.GRID > 0 else frame.copy()
-        light_level = s.BRIGHTNESS / 100 * (flicker(now) if FLICKER else 1.0)      # the same for everybody
+        level = flicker(now) if FLICKER else 1.0       # the same for everybody
+        tint = FLASH_TINT if level > 1 else DARK_TINT if level < 1 else (1.0, 1.0, 1.0)
+        light_level = np.array(tint if FLICKER_COLORS else (1.0, 1.0, 1.0), dtype=np.float32) * (s.BRIGHTNESS / 100 * level)
         for mask, held in sorted(state["masks"], key=lambda pair: cv2.countNonZero(pair[0])):      # the biggest, so probably nearest, on top
             if cv2.countNonZero(mask) >= MIN_AREA:
                 cover(out, frame, mask, held, light_level)

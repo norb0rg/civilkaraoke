@@ -151,7 +151,8 @@ held things for half a second was tried and dropped the same day: it looked lagg
 
 The light flickers by itself, at random: quick glitches up to 130%, sometimes none for a long while, and less often a drop to
 40% for 2 to 6 seconds. Never more than three flashes a second, as faster strobing can be dangerous for people with epilepsy.
-`FLICKER = False` in `blocked.py` turns it off. `brightness` sets the level it flickers around.
+`FLICKER = False` in `blocked.py` turns it off.
+Test since 2026-12-10: flashes are red and dark moments blue; `FLICKER_COLORS = False` makes them plain again. `brightness` sets the level it flickers around.
 
 ## Mosh settings
 
