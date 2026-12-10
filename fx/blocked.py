@@ -16,7 +16,7 @@ but it often leaves those out of the outline by itself, and with a low CONFIDENC
 is just as good. Every frame is decided on its own: remembering held things for a moment was tried and looked laggy.
 
 The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light. Coarse
-pixels on the face fade into the rest. The edge is soft and shines a little (GLOW), onto the picture around it
+see-through pixels lie on the face, smaller ones on the body. The edge is soft and shines a little (GLOW), onto the picture around it
 but not onto what the person holds. GRID puts a fine grid on the picture behind them. NOISE puts TV noise over the shape.
 """
 
@@ -37,10 +37,11 @@ DEFAULTS = SimpleNamespace(
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=20,           # how soft, in pixels; higher = fewer details left
     PIXELS=18,         # size of the coarse pixels around the face; 0 = none
-    PIXEL_STRENGTH=50, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
-    BODY_PIXELS=0,     # the same for the rest of the body; 0 = none, only the blur
+    PIXEL_STRENGTH=50, # how clearly the pixels show, in %; lower = more see-through, into the soft shape
+    BODY_PIXELS=12,    # the same for the rest of the body, smaller; 0 = none, only the blur
     DETAIL=100,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
+    BRIGHTNESS=100,    # how light the whole shape and its glow are, in %
     EDGE=4,            # softness of the edge, in pixels; 0 = sharp
     GLOW=25,           # how much the edge shines, in %; 0 = not
     GRID=50,           # how strong the grid on the picture behind is, towards the sides, in %; 0 = none
@@ -164,17 +165,19 @@ def make_effect(s):
                       / (cv2.resize(part, grid, interpolation=cv2.INTER_AREA) + 1e-3))
             return cv2.resize(blocks, None, fx=step, fy=step, interpolation=cv2.INTER_NEAREST)[py:py + high, px:px + wide]
 
+        def see_through(step):
+            """Clear blocks with slightly soft sides, partly see-through, so that they sink into the soft shape."""
+            return soft_tone + (cv2.GaussianBlur(coarse(step), (0, 0), step * 0.1) - soft_tone) * (s.PIXEL_STRENGTH / 100)
+
+        soft_tone = tone
         if s.BODY_PIXELS >= 2:
-            tone = coarse(int(s.BODY_PIXELS))
+            tone = see_through(int(s.BODY_PIXELS))
         if s.PIXELS >= 2 and s.PIXELS != s.BODY_PIXELS:
             face = np.zeros_like(tone)
             fy, fx = y - roi[0].start, x - roi[1].start
             face[fy:fy + h, fx:fx + w] = face_weight(mask[y:y + h, x:x + w])
-            # Clear blocks with slightly soft sides, which fade out into the soft shape around them.
-            step = int(s.PIXELS)
-            blocks = cv2.GaussianBlur(coarse(step), (0, 0), step * 0.1)
-            face = cv2.GaussianBlur(face, (0, 0), step * 0.4)
-            tone = tone + (blocks - tone) * face * (s.PIXEL_STRENGTH / 100)
+            face = cv2.GaussianBlur(face, (0, 0), s.PIXELS * 0.4)      # fades out into the rest of the shape
+            tone = tone + (see_through(int(s.PIXELS)) - tone) * face
         tone = BASE[s.COLOR] + (tone - mean) / spread * (0.42 * s.DETAIL / 100)
         if s.GLOW > 0:
             # 1 deep inside, about a half at the edge, 0 far outside. Worked out small: it is only a soft light.
@@ -188,7 +191,7 @@ def make_effect(s):
             top, left = _rng.integers(static.shape[0]), _rng.integers(static.shape[1])     # another piece every frame
             noise = static[np.ix_((np.arange(high) + top) % static.shape[0], (np.arange(wide) + left) % static.shape[1])]
             shape += (noise[..., None] * np.array(NOISE_COLORS[s.COLOR], dtype=np.float32) - shape) * (s.NOISE_LEVEL / 100)
-        shape = shape.astype(np.uint8)
+        shape = np.clip(shape * (s.BRIGHTNESS / 100), 0, 255).astype(np.uint8)
 
         dim = RIM * max(1.0 - s.EDGE / 8, 0.0) * max(1.0 - s.GLOW / 25, 0.0)     # no dark rim on a soft or shining edge
         if dim:
@@ -197,7 +200,7 @@ def make_effect(s):
         if s.GLOW > 0:
             halo = np.minimum(near * 2, np.float32(1.0)) ** 2 * (0.9 * s.GLOW / 100) * (1 - held[roi])
             light = np.empty_like(shape)
-            light[:] = np.uint8(np.minimum(bright * 1.03, 255))
+            light[:] = np.uint8(np.minimum(bright * 1.03 * (s.BRIGHTNESS / 100), 255))
             fxlib.blend(out[roi], light, halo.astype(np.float32))
         if s.EDGE >= 1:
             # Fades outwards only (twice the blur, and always 1 inside), so that the real person never shows at the edge.
