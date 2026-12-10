@@ -16,7 +16,7 @@ but it often leaves those out of the outline by itself, and with a low CONFIDENC
 is just as good. Every frame is decided on its own: remembering held things for a moment was tried and looked laggy.
 
 The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light. Coarse
-pixels on the face melt downwards into the rest. The edge is soft and shines a little (GLOW), onto the picture around it
+pixels on the face fade into the rest. The edge is soft and shines a little (GLOW), onto the picture around it
 but not onto what the person holds. GRID puts a fine grid on the picture behind them. NOISE puts TV noise over the shape.
 """
 
@@ -36,7 +36,7 @@ DEFAULTS = SimpleNamespace(
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=15,           # how soft, in pixels; higher = fewer details left
-    PIXELS=15,         # size of the coarse, smeared pixels around the face; 0 = none
+    PIXELS=15,         # size of the coarse pixels around the face; 0 = none
     BODY_PIXELS=0,     # the same for the rest of the body; 0 = none, only the blur
     DETAIL=100,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
@@ -169,11 +169,11 @@ def make_effect(s):
             face = np.zeros_like(tone)
             fy, fx = y - roi[0].start, x - roi[1].start
             face[fy:fy + h, fx:fx + w] = face_weight(mask[y:y + h, x:x + w])
-            # The pixels run into each other, mostly downwards, and fade out into the soft shape around them.
+            # Clear blocks with slightly soft sides, which fade out into the soft shape around them.
             step = int(s.PIXELS)
-            smeared = cv2.GaussianBlur(coarse(step), (0, 0), step * 0.18, sigmaY=step * 0.5)
-            face = cv2.GaussianBlur(face, (0, 0), step * 0.4, sigmaY=step * 0.9)
-            tone = tone + (smeared - tone) * face * 0.85
+            blocks = cv2.GaussianBlur(coarse(step), (0, 0), step * 0.1)
+            face = cv2.GaussianBlur(face, (0, 0), step * 0.4)
+            tone = tone + (blocks - tone) * face
         tone = BASE[s.COLOR] + (tone - mean) / spread * (0.42 * s.DETAIL / 100)
         if s.GLOW > 0:
             # 1 deep inside, about a half at the edge, 0 far outside. Worked out small: it is only a soft light.

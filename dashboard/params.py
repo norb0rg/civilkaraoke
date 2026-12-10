@@ -106,7 +106,7 @@ BLOCKED_PARAMS = [
     p("blur", "Blur (px)", BLOCKED, 1, 100, 1, (4, 40, 1),
       "How soft the light and dark inside the person are. Low shows more of their shapes, high is a smooth cloud."),
     p("pixels", "Face pixels (px)", BLOCKED, 0, 80, 1, (0, 32, 1),
-      "Size of the coarse pixels around the face, which melt into the rest. Smaller ones show more of the face. 0 = none, only the blur."),
+      "Size of the coarse pixels around the face, which fade into the rest. Smaller ones show more of the face. 0 = none, only the blur."),
     p("body_pixels", "Body pixels (px)", BLOCKED, 0, 80, 1, (0, 32, 1),
       "The same for the rest of the body. Blur does nothing there then. 0 = none, only the blur."),
     p("detail", "Shading (%)", BLOCKED, 0, 200, 5, (0, 120, 5),
