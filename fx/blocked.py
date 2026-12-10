@@ -35,15 +35,15 @@ DEFAULTS = SimpleNamespace(
     COLOR="white",     # "white" or "red"
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
-    BLUR=20,           # how soft, in pixels; higher = fewer details left
-    PIXELS=18,         # size of the coarse pixels around the face; 0 = none
+    BLUR=18,           # how soft, in pixels; higher = fewer details left
+    PIXELS=26,         # size of the coarse pixels around the face; 0 = none
     PIXEL_STRENGTH=50, # how clearly the pixels show, in %; lower = more see-through, into the soft shape
-    BODY_PIXELS=12,    # the same for the rest of the body, smaller; 0 = none, only the blur
-    DETAIL=100,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
-    CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
+    BODY_PIXELS=0,     # the same for the rest of the body, smaller; 0 = none, only the blur
+    DETAIL=80,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
+    CONFIDENCE=3,      # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
     BRIGHTNESS=100,    # how light the whole shape and its glow are, in %
     EDGE=4,            # softness of the edge, in pixels; 0 = sharp
-    GLOW=25,           # how much the edge shines, in %; 0 = not
+    GLOW=40,           # how much the edge shines, in %; 0 = not
     GRID=50,           # how strong the grid on the picture behind is, towards the sides, in %; 0 = none
 )
 CHOICES = {"COLOR": ("white", "red"), "NOISE": ("on", "off")}
@@ -52,6 +52,7 @@ COLORS = {"white": ((92, 92, 90), (242, 240, 238)), "red": ((8, 2, 34), (60, 38,
 NOISE_COLORS = {"white": (255, 255, 255), "red": (70, 50, 235)}    # the light dots of the noise; the dark ones are black
 BASE = {"white": 0.7,   "red": 0.5}             # where between those an average part of the person is
 RIM = 0.6              # how much darker the picture is right outside the shape (0 = no rim); only with a sharp edge, no glow
+FLICKER = True         # the light of the shape flickers by itself, see class Flicker
 GRID_STEP = 4          # pixels between the lines of the grid
 GLOW_SIZE = 16         # how far the glow reaches, in pixels (it fades out over about twice this)
 MIN_AREA = 200         # pixels; smaller person outlines are ignored
@@ -104,6 +105,25 @@ def face_weight(mask):
     return np.clip((1.35 - far) / 0.5, 0.0, 1.0)
 
 
+class Flicker:
+    """The light of the shape, as a factor of BRIGHTNESS: normally 1, often a quick flash to 1.2 and back, now and then a
+    drop to 0.5 that stays a bit longer. All at random moments."""
+
+    def __init__(self):
+        self.level, self.until, self.next = 1.0, 0.0, 0.0
+
+    def __call__(self, now):
+        if now >= self.until:
+            self.level = 1.0
+            if now >= self.next:
+                if _rng.random() < 0.85:
+                    self.level, self.until = 1.2, now + _rng.uniform(0.08, 0.18)
+                else:
+                    self.level, self.until = 0.5, now + _rng.uniform(0.4, 1.1)
+                self.next = self.until + 0.35 + _rng.exponential(0.8)      # never more than about two a second
+        return self.level
+
+
 class Grid:
     """A fine dark grid over the picture behind the people: nothing in the middle, more towards the sides."""
 
@@ -127,10 +147,10 @@ def make_effect(s):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
     between frames."""
     state = {"masks": [], "seen": 0.0}
-    grid = Grid()
+    grid, flicker = Grid(), Flicker()
     static = cv2.resize(_rng.random((400, 500), dtype=np.float32), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
 
-    def cover(out, frame, mask, held):
+    def cover(out, frame, mask, held, light_level):
         height, width = mask.shape
         x, y, w, h = cv2.boundingRect(mask)
         roi = fxlib.mask_roi(mask, max(3 + int(1.5 * s.EDGE), 2 * GLOW_SIZE + 8 if s.GLOW > 0 else 0))
@@ -191,7 +211,7 @@ def make_effect(s):
             top, left = _rng.integers(static.shape[0]), _rng.integers(static.shape[1])     # another piece every frame
             noise = static[np.ix_((np.arange(high) + top) % static.shape[0], (np.arange(wide) + left) % static.shape[1])]
             shape += (noise[..., None] * np.array(NOISE_COLORS[s.COLOR], dtype=np.float32) - shape) * (s.NOISE_LEVEL / 100)
-        shape = np.clip(shape * (s.BRIGHTNESS / 100), 0, 255).astype(np.uint8)
+        shape = np.clip(shape * light_level, 0, 255).astype(np.uint8)
 
         dim = RIM * max(1.0 - s.EDGE / 8, 0.0) * max(1.0 - s.GLOW / 25, 0.0)     # no dark rim on a soft or shining edge
         if dim:
@@ -200,7 +220,7 @@ def make_effect(s):
         if s.GLOW > 0:
             halo = np.minimum(near * 2, np.float32(1.0)) ** 2 * (0.9 * s.GLOW / 100) * (1 - held[roi])
             light = np.empty_like(shape)
-            light[:] = np.uint8(np.minimum(bright * 1.03 * (s.BRIGHTNESS / 100), 255))
+            light[:] = np.uint8(np.minimum(bright * 1.03 * light_level, 255))
             fxlib.blend(out[roi], light, halo.astype(np.float32))
         if s.EDGE >= 1:
             # Fades outwards only (twice the blur, and always 1 inside), so that the real person never shows at the edge.
@@ -225,9 +245,10 @@ def make_effect(s):
             if masks:
                 state["seen"] = now
         out = grid(frame, s.GRID) if s.GRID > 0 else frame.copy()
+        light_level = s.BRIGHTNESS / 100 * (flicker(now) if FLICKER else 1.0)      # the same for everybody
         for mask, held in sorted(state["masks"], key=lambda pair: cv2.countNonZero(pair[0])):      # the biggest, so probably nearest, on top
             if cv2.countNonZero(mask) >= MIN_AREA:
-                cover(out, frame, mask, held)
+                cover(out, frame, mask, held, light_level)
         return out
 
     effect.wants_objects = lambda: s.CONFIDENCE / 100
