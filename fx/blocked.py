@@ -106,21 +106,42 @@ def face_weight(mask):
 
 
 class Flicker:
-    """The light of the shape, as a factor of BRIGHTNESS: normally 1, often a quick flash to 1.2 and back, now and then a
-    drop to 0.5 that stays a bit longer. All at random moments."""
+    """The light of the shape, as a factor of BRIGHTNESS: normally 1, with sporadic glitches up to 1.3 (a quick flash, a
+    stutter of two or three, or a long one), and now and then a longer drop to 0.4. All at random moments."""
+    HIGH, LOW = 1.3, 0.4
+    MOST = 3               # flashes in any second at most: faster strobing can be dangerous for people with epilepsy
 
     def __init__(self):
-        self.level, self.until, self.next = 1.0, 0.0, 0.0
+        self.level, self.until = 1.0, 0.0
+        self.steps = []        # what comes next: (level, seconds)
+        self.flashes = []      # when the last ones started
+
+    def _plan(self):
+        kind, length = _rng.random(), _rng.uniform
+        if kind < 0.12:
+            glitch = [(self.LOW, length(0.8, 2.2))]
+        elif kind < 0.55:
+            glitch = [(self.HIGH, length(0.05, 0.15))]
+        elif kind < 0.78:
+            glitch = []
+            for _ in range(_rng.integers(2, 4)):
+                glitch += [(self.HIGH, length(0.05, 0.12)), (1.0, length(0.05, 0.2))]
+        else:
+            glitch = [(self.HIGH, length(0.4, 1.3))]
+        # Mostly short pauses, sometimes a long quiet one.
+        return [(1.0, length(0.15, 0.9) if _rng.random() < 0.6 else length(1.2, 4.0))] + glitch
 
     def __call__(self, now):
         if now >= self.until:
-            self.level = 1.0
-            if now >= self.next:
-                if _rng.random() < 0.85:
-                    self.level, self.until = 1.2, now + _rng.uniform(0.08, 0.18)
-                else:
-                    self.level, self.until = 0.5, now + _rng.uniform(0.4, 1.1)
-                self.next = self.until + 0.35 + _rng.exponential(0.8)      # never more than about two a second
+            if not self.steps:
+                self.steps = self._plan()
+            self.flashes = [when for when in self.flashes if now - when < 1.0]
+            if self.steps[0][0] != 1.0 and self.level == 1.0 and len(self.flashes) >= self.MOST:
+                return self.level                       # wait until there have been few enough
+            level, seconds = self.steps.pop(0)
+            if level != 1.0:
+                self.flashes.append(now)
+            self.level, self.until = level, now + seconds
         return self.level
 
 
