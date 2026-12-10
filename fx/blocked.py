@@ -124,7 +124,7 @@ class Flicker:
     def _plan(self, now):
         length = _rng.uniform
         if now >= self.next_dark:
-            dark = length(1.0, 6.0)
+            dark = length(1.0, 5.0)
             self.next_dark = now + dark + self._until_dark()
             return [(self.LOW, dark)]
         glitch = []

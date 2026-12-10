@@ -149,7 +149,7 @@ held things for half a second was tried and dropped the same day: it looked lagg
 | `confidence` | 3 | How sure the model must be of a held thing, %; lower = more stays visible, also by mistake |
 
 The light flickers by itself, at random: quick glitches up to 130%, sometimes none for a long while, and less often a drop to
-40% for 1 to 6 seconds (about four a minute, with no rhythm). Never more than three flashes a second, as faster strobing can be dangerous for people with epilepsy.
+40% for 1 to 5 seconds (about four a minute, with no rhythm). Never more than three flashes a second, as faster strobing can be dangerous for people with epilepsy.
 `FLICKER = False` in `blocked.py` turns it off. `brightness` sets the level it flickers around.
 
 ## Mosh settings
