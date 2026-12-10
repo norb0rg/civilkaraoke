@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 ResNet-50 image classification -> RTSP stream.
-(Sony camera version: ../sony/sony_classify_stream.py)
 
 Names what's in the middle of the picture, choosing from 1000 ImageNet
 categories ("studio couch", "laptop", "espresso", "tabby cat", ...), and shows

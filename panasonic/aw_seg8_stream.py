@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 YOLOv8 instance segmentation (object outlines) -> RTSP stream.
-(Sony camera version: ../sony/sony_seg8_stream.py)
 (YOLOv5 version: aw_seg_stream.py)
 
 Reads the camera from the MediaMTX path /aw-e600, so aw_e600_feed.sh must be

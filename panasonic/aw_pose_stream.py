@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 YOLOv8 pose (17-point skeletons) -> RTSP stream.
-(Sony camera version: ../sony/sony_pose_stream.py)
 
 Reads the camera from the MediaMTX path /aw-e600, so aw_e600_feed.sh must be
 running; the plain feed stays watchable for focus/zoom while this runs.

@@ -12,19 +12,18 @@ Check any model's inputs and outputs with `hailortcli parse-hef <file>.hef`.
 
 ## In use
 
-Camera priority: **Panasonic AW-E600 (main)**, then Sony SNC-RZ30N (kept), then Pi Camera Module 3 (later, not set up yet).
+Camera priority: **Panasonic AW-E600 (main)**, then Pi Camera Module 3 (later, not set up yet). The Sony camera is retired; see `~/Documents/Markdown/SONY-CAMERA.md`.
 
-| Task | Model | Input | Panasonic script → stream path | Sony script → stream path | Notes |
-|---|---|---|---|---|---|
-| Person + face detection | `models/yolov5s_personface_h8.hef` (zoo v2.11) | 640×640 | `aw_personface_stream.py` → `/aw-personface` | `sony_personface_stream.py` → `/personface` | ~380 fps on the Hailo. NMS runs on the chip. Verified on the Panasonic. |
-| Person follow (PTZ) | `models/yolov5s_personface_h8.hef` | 640×640 | (none, the Panasonic has no pan/tilt head) | `sony_follow_stream.py` → `/follow` | Moves the Sony camera to keep a person in frame. |
-| Pose (17 keypoints) | `/usr/share/hailo-models/yolov8s_pose_h8.hef` | 640×640 | `aw_pose_stream.py` → `/aw-pose` | `sony_pose_stream.py` → `/pose` | Verified on the Panasonic. |
-| Object detection (80 COCO classes) | `/usr/share/hailo-models/yolov8s_h8.hef` | 640×640 | `aw_detect_stream.py` → `/aw-detect` | (none) | |
-| Instance segmentation, YOLOv5 | `models/yolov5m_seg_h8.hef` | 640×640 | `aw_seg_stream.py` → `/aw-seg` | `sony_seg_stream.py` → `/seg` | ~35 fps on the Hailo. |
-| Instance segmentation, YOLOv8 | `models/yolov8m_seg_h8.hef` | 640×640 | `aw_seg8_stream.py` → `/aw-seg8` | `sony_seg8_stream.py` → `/seg8` | ~25 fps on the Hailo. Decoding in `hailo_yolov8seg.py`. |
-| Image classification (1000 ImageNet classes) | `models/resnet_v1_50_h8.hef` | 224×224 | `aw_classify_stream.py` → `/aw-classify` | `sony_classify_stream.py` → `/classify` | Labels in `imagenet.txt`. |
-| Depth estimation | `models/fast_depth_h8.hef` | 224×224 | `aw_depth_stream.py` → `/aw-depth` | `sony_depth_stream.py` → `/depth` | Relative depth only (near or far), not metres. |
-| Low-light brightening | `models/zero_dce_h8.hef` | 600×400 | `aw_lowlight_stream.py` → `/aw-lowlight` | `sony_lowlight_stream.py` → `/lowlight` | Also optional in the seg8 scripts (`ENHANCE`, off by default: in a lit room it lowered accuracy). |
+| Task | Model | Input | Panasonic script → stream path | Notes |
+|---|---|---|---|---|
+| Person + face detection | `models/yolov5s_personface_h8.hef` (zoo v2.11) | 640×640 | `aw_personface_stream.py` → `/aw-personface` | ~380 fps on the Hailo. NMS runs on the chip. Verified on the Panasonic. |
+| Pose (17 keypoints) | `/usr/share/hailo-models/yolov8s_pose_h8.hef` | 640×640 | `aw_pose_stream.py` → `/aw-pose` | Verified on the Panasonic. |
+| Object detection (80 COCO classes) | `/usr/share/hailo-models/yolov8s_h8.hef` | 640×640 | `aw_detect_stream.py` → `/aw-detect` | |
+| Instance segmentation, YOLOv5 | `models/yolov5m_seg_h8.hef` | 640×640 | `aw_seg_stream.py` → `/aw-seg` | ~35 fps on the Hailo. |
+| Instance segmentation, YOLOv8 | `models/yolov8m_seg_h8.hef` | 640×640 | `aw_seg8_stream.py` → `/aw-seg8` | ~25 fps on the Hailo. Decoding in `hailo_yolov8seg.py`. |
+| Image classification (1000 ImageNet classes) | `models/resnet_v1_50_h8.hef` | 224×224 | `aw_classify_stream.py` → `/aw-classify` | Labels in `imagenet.txt`. |
+| Depth estimation | `models/fast_depth_h8.hef` | 224×224 | `aw_depth_stream.py` → `/aw-depth` | Relative depth only (near or far), not metres. |
+| Low-light brightening | `models/zero_dce_h8.hef` | 600×400 | `aw_lowlight_stream.py` → `/aw-lowlight` | Also optional in the seg8 scripts (`ENHANCE`, off by default: in a lit room it lowered accuracy). |
 
 Panasonic scripts not marked as verified compile, but have not yet been run on the Hailo. View any stream at
 `http://192.168.1.18:8889/<path>`.

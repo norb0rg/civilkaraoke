@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 fast_depth (distance per pixel) -> RTSP stream.
-(Sony camera version: ../sony/sony_depth_stream.py)
 
 Shows the camera picture and a colour depth map side by side: near is bright
 yellow, far is dark purple. The crosshair reading is the estimated distance

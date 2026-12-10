@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 Zero-DCE low-light enhancement -> RTSP stream.
-(Sony camera version: ../sony/sony_lowlight_stream.py)
 
 Brightens a dark picture the way a person would, lifting shadows more than
 highlights, instead of a flat brightness boost. Shows the original and the

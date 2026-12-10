@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Camera Module 3 -> Hailo-8 YOLOv5 person + face detection -> draw boxes -> RTSP stream.
-(Sony camera version: ../sony/sony_personface_stream.py)
 (Panasonic camera version: ../panasonic/aw_personface_stream.py)
 
 Requires MediaMTX running on the Pi (./mediamtx), then view on your PC at:
