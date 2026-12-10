@@ -15,8 +15,9 @@ CONFIDENCE up), and gaps it leaves in the person's outline. It has no guitars or
 but it often leaves those out of the outline by itself, and with a low CONFIDENCE it may take them for something else, which
 is just as good. Every frame is decided on its own: remembering held things for a moment was tried and looked laggy.
 
-The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light; coarse
-pixels around the face and smaller ones on the body; a thin dark rim. NOISE puts black-and-white TV noise over it.
+The shape: soft clouds of the person's own light and dark, evened out so that it looks the same in any light, and a thin
+dark, slightly blue rim. Coarse pixels on the face or body and TV noise are optional. LENS makes the whole picture look
+seen through the implant of the film: clear in the middle, a fine grid, blur and colour fringes towards the sides.
 """
 
 import os
@@ -35,18 +36,20 @@ DEFAULTS = SimpleNamespace(
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=15,           # how soft, in pixels; higher = fewer details left
-    PIXELS=15,         # size of the coarse pixels around the face; 0 = none
-    BODY_PIXELS=8,     # the same for the rest of the body, smaller; 0 = none, only the blur
-    DETAIL=25,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
+    PIXELS=0,          # size of the coarse pixels around the face; 0 = none
+    BODY_PIXELS=0,     # the same for the rest of the body; 0 = none, only the blur
+    DETAIL=45,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=15,     # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
-    EDGE=6,            # softness of the edge, in pixels; 0 = sharp
+    EDGE=1,            # softness of the edge, in pixels; 0 = sharp
+    LENS=60,           # how strong the grid, blur and colour fringes at the sides of the picture are, in %; 0 = none
 )
 CHOICES = {"COLOR": ("white", "red"), "NOISE": ("on", "off")}
 # From the darkest to the lightest part of the shape, BGR.
 COLORS = {"white": ((92, 92, 90), (242, 240, 238)), "red": ((8, 2, 34), (60, 38, 200))}
 NOISE_COLORS = {"white": (255, 255, 255), "red": (70, 50, 235)}    # the light dots of the noise; the dark ones are black
-BASE = {"white": 0.7,  "red": 0.5}             # where between those an average part of the person is
-RIM = 0.6              # how much darker the picture is right outside the shape (0 = no rim)
+BASE = {"white": 0.77,  "red": 0.5}             # where between those an average part of the person is
+RIM = np.array((0.6, 0.75, 0.85), dtype=np.float32)   # how much darker the picture is right outside the shape, BGR
+GRID = 4               # pixels between the lines of the lens grid
 MIN_AREA = 200         # pixels; smaller person outlines are ignored
 SPECK = 0.001          # holes in the outline up to this share of its size are filled; a microphone is about 0.01
 KEEP = 0.25            # seconds a person stays covered when the model loses them for a moment
@@ -97,16 +100,51 @@ def face_weight(mask):
     return np.clip((1.35 - far) / 0.5, 0.0, 1.0)
 
 
+class Lens:
+    """The view through the implant: the further from the middle, the more grid, outward blur and colour fringes."""
+
+    def __init__(self):
+        self.made_for = None
+
+    def _prepare(self, height, width, level):
+        self.made_for = (height, width, level)
+        ys, xs = np.mgrid[0:height, 0:width].astype(np.float32)
+        far = np.sqrt(((xs / width - 0.5) / 0.5) ** 2 + 0.5 * ((ys / height - 0.5) / 0.5) ** 2)
+        far = np.clip((far - 0.5) / 0.6, 0.0, 1.0)
+        far = far * far * (3 - 2 * far) * level                     # 0 in the middle, up to level at the sides
+        lines = ((xs.astype(int) % GRID == 0) | (ys.astype(int) % GRID == 0)).astype(np.float32)
+        shade = (1.0 - 0.3 * far * lines) * (1.0 - 0.15 * far)
+        self.shade = cv2.merge([np.uint8(shade * 255)] * 3)
+        self.soft, self.sharp = far, 1.0 - far
+        small = (width // 4, height // 4)         # it gets blurred anyway
+        self.zooms = [cv2.getRotationMatrix2D((small[0] / 2, small[1] / 2), 0, z) for z in (1.0, 1.02, 1.04, 1.06)]
+
+    def __call__(self, picture, percent):
+        height, width = picture.shape[:2]
+        level = min(percent, 100) / 100
+        if self.made_for != (height, width, level):
+            self._prepare(height, width, level)
+        small = cv2.resize(picture, (width // 4, height // 4), interpolation=cv2.INTER_AREA)
+        a, b, c, d = (cv2.warpAffine(small, zoom, (small.shape[1], small.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+                      for zoom in self.zooms)
+        blurred = cv2.addWeighted(cv2.addWeighted(a, 0.5, b, 0.5, 0), 0.5, cv2.addWeighted(c, 0.5, d, 0.5, 0), 0.5, 0)
+        blurred[:, 1:, 0] = cv2.addWeighted(blurred[:, 1:, 0], 0.5, blurred[:, :-1, 0], 0.5, 0)      # blue a little to the
+        blurred[:, :-1, 2] = cv2.addWeighted(blurred[:, :-1, 2], 0.5, blurred[:, 1:, 2], 0.5, 0)    # right, red to the left
+        blurred = cv2.resize(blurred, (width, height), interpolation=cv2.INTER_LINEAR)
+        return cv2.multiply(cv2.blendLinear(picture, blurred, self.sharp, self.soft), self.shade, scale=1 / 255)
+
+
 def make_effect(s):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
     between frames."""
     state = {"masks": [], "seen": 0.0}
+    lens = Lens()
     static = cv2.resize(_rng.random((400, 500), dtype=np.float32), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
 
     def cover(out, frame, mask):
         height, width = mask.shape
         x, y, w, h = cv2.boundingRect(mask)
-        roi = fxlib.mask_roi(mask, 3 + int(1.5 * s.EDGE))
+        roi = fxlib.mask_roi(mask, 5 + int(1.5 * s.EDGE))
         m = mask[roi]
         weight = m.astype(np.float32)
         high, wide = m.shape
@@ -155,10 +193,10 @@ def make_effect(s):
             shape += (noise[..., None] * np.array(NOISE_COLORS[s.COLOR], dtype=np.float32) - shape) * (s.NOISE_LEVEL / 100)
         shape = shape.astype(np.uint8)
 
-        dim = RIM * max(1.0 - s.EDGE / 8, 0.0)         # a soft edge has no dark rim
+        dim = max(1.0 - s.EDGE / 8, 0.0)               # a soft edge has no dark rim
         if dim:
-            rim = cv2.GaussianBlur(weight, (7, 7), 0) * dim
-            out[roi] = (out[roi] * (1.0 - rim)[..., None]).astype(np.uint8)
+            rim = np.minimum(cv2.GaussianBlur(weight, (9, 9), 0) * 1.6, 1.0) * dim
+            out[roi] = (out[roi] * (1.0 - rim[..., None] * RIM)).astype(np.uint8)
         if s.EDGE >= 1:
             # Fades outwards only (twice the blur, and always 1 inside), so that the real person never shows at the edge.
             weight = np.maximum(np.minimum(cv2.GaussianBlur(weight, (0, 0), s.EDGE / 2) * 2, np.float32(1.0)), weight)
@@ -181,12 +219,10 @@ def make_effect(s):
             if masks:
                 state["seen"] = now
         out = frame.copy()
-        if not state["masks"]:
-            return out
         for mask in sorted(state["masks"], key=cv2.countNonZero):      # the biggest, so probably nearest, on top
             if cv2.countNonZero(mask) >= MIN_AREA:
                 cover(out, frame, mask)
-        return out
+        return lens(out, s.LENS) if s.LENS > 0 else out
 
     effect.wants_objects = lambda: s.CONFIDENCE / 100
     return effect

@@ -114,6 +114,9 @@ BLOCKED_PARAMS = [
     p("edge", "Edge softness (px)", BLOCKED, 0, 60, 1, (0, 30, 1),
       "How softly the shape fades into the picture around it, and into what the person holds. 0 = a sharp edge with a thin "
       "dark rim."),
+    p("lens", "Lens (%)", BLOCKED, 0, 100, 5, (0, 100, 5),
+      "Makes the whole picture look seen through the implant in Black Mirror: clear in the middle, with a fine grid, blur "
+      "and colour fringes towards the sides. 0 = off."),
     p("confidence", "Object confidence (%)", BLOCKED, 3, 100, 1, (3, 60, 1),
       "How sure the Hailo must be that something in front of the person is an object. Lower keeps more held things visible, "
       "but it can then also take a piece of the person for an object and leave a hole there."),
