@@ -16,7 +16,7 @@ Camera priority: **Panasonic AW-E600 (main)**, then Pi Camera Module 3 (later, n
 
 | Task | Model | Input | Panasonic script → stream path | Notes |
 |---|---|---|---|---|
-| Person + face detection | `models/yolov5s_personface_h8.hef` (zoo v2.11) | 640×640 | `aw_personface_stream.py` → `/aw-personface` | ~380 fps on the Hailo. NMS runs on the chip. Verified on the Panasonic. |
+| Person + face detection | `models/yolov5s_personface_h8.hef` (zoo v2.11) | 640×640 | `aw_personface_stream.py` → `/aw-personface`; `aw_track_stream.py` (people with a number that stays) → `/aw-track` | ~380 fps on the Hailo. NMS runs on the chip. Verified on the Panasonic. |
 | Pose (17 keypoints) | `/usr/share/hailo-models/yolov8s_pose_h8.hef` | 640×640 | `aw_pose_stream.py` → `/aw-pose` | Verified on the Panasonic. |
 | Object detection (80 COCO classes) | `/usr/share/hailo-models/yolov8s_h8.hef` | 640×640 | `aw_detect_stream.py` → `/aw-detect` | |
 | Instance segmentation, YOLOv5 | `models/yolov5m_seg_h8.hef` | 640×640 | `aw_seg_stream.py` → `/aw-seg` | ~35 fps on the Hailo. |

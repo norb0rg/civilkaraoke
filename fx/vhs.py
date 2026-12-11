@@ -18,8 +18,11 @@ import os
 import sys
 import time
 
+import cv2
+
 import fxlib
 
+WIDEST = 704
 OUT_URL = "rtsp://127.0.0.1:8554/aw-vhs"
 
 
@@ -32,7 +35,9 @@ def main():
         sys.exit(f"No look called '{look}' in {fxlib.PRESETS}")
 
     camera = fxlib.seg.LatestFrame(f"rtsp://127.0.0.1:8554/{source}")
-    frame = camera.get()
+    # A picture bigger than the camera's (the singer) is made as small first: a tape isn't sharper, and the look can't keep up otherwise.
+    small = lambda f: f if f.shape[1] <= WIDEST else cv2.resize(f, (WIDEST, f.shape[0] * WIDEST // f.shape[1] // 2 * 2), interpolation=cv2.INTER_AREA)
+    frame = small(camera.get())
     height, width = frame.shape[:2]
     ntsc = fxlib.Ntsc(width, height, preset)
     ffmpeg = fxlib.start_ffmpeg(width, height, OUT_URL)
@@ -45,7 +50,7 @@ def main():
             if count == 150:
                 print(f"{count / (time.monotonic() - start):.1f} fps (ntsc-rs could do {ntsc.could_do} fps)", flush=True)
                 count, start = 0, time.monotonic()
-            frame = camera.get()
+            frame = small(camera.get())
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     finally:

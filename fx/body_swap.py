@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
 """
-Body swap: your outline is a window that shows another part of the picture, or you from a few seconds ago.
+Body swap: cut-outs in the shape of the person slide sideways over them, filled with the room or with themself.
 
 Panasonic feed (/aw-e600) -> Hailo YOLOv8 segmentation finds people -> MediaMTX /aw-person
 
 Run (aw_e600_feed.sh must be running; nothing else may use the Hailo):
-  vis show body-swap                        vis show body-swap boxes=0 pace=1.5
+  vis show body-swap                        vis show body-swap longest=8 where=inside
 View on your PC at:
   http://192.168.1.18:8889/aw-person
 
-The room stays as it is, and the outline always follows the real person. What shows inside it changes every PACE
-seconds, with a jump or a slide. With SHOW=person (the default) that is only ever the person, cut off at their outline now:
+Made after a clip the user liked (~/Videos/ScreenRecording_12-09-2026 16-43-44_1.mov), studied frame by frame. All cuts
+have the shape of the person, there are no boxes, and they move mostly sideways, with a little up and down. One of these at a time:
   normal   the person themself, for a share of the time (NORMAL)
-  lag      the person as they are now, with one to three earlier ones over them, each a bit further behind
-  shift    the person, with themself moved a little to the side over them
-  repeat   slices of the person repeated next to each other
-  swap     with two or more people: the next one over each one
-With SHOW=all the outline is a window on the whole picture, so it can fill with the wall too:
-  normal   as above
-  beside   the same picture from a spot to the side: the wall, or half of the person
-  past     the person from up to BACK seconds ago, still moving, placed over where they are now
-  repeat   slices of the person repeated next to each other
-  swap     with two or more people: each one shows in the next one's outline
-On top of that come BOXES upright strips that hold a moment and then jump: two parts of the body that trade places, the
-person from the past, or (SHOW=all) a piece from beside them. WHERE says whether they are cut off at the outline.
-Made 2026-12-10 after a clip the user liked.
+  window   the outline shows the picture from further to the side: half of the person, or only the room
+  leave    a cut-out filled with room slides off the person, or onto them; the person shows around it
+  repeat   copies of the person stacked sideways inside the outline, that slide together into one
+  past     the person from up to BACK seconds ago slides into the outline
+  swap     with two or more people: one slides into the outline of another
+Each plays for SHORTEST to LONGEST seconds, never the same one twice in a row. They either glide or jump. A glide is never
+even: it speeds up, hesitates, sways, and now and then jerks out of place for a few pictures. One that jumps keeps finding
+new places, sometimes at once, sometimes after a wait. How nervous it is and how far it jerks differs each time (Motion).
+On top of that the person breaks up: up to LAYERS upright sections of them, from head to feet, go their own way for a
+while. A section has straight sides or sides in the shape of the person, may wander across the body, and never leaves the
+outline. What it shows, also when the person is normal otherwise:
+  shift    the person, moved to the side and a little up or down
+  room     the room beside the person
+  past     the person from a moment ago
+  repeat   the part of the person next to it once more
 """
 
 import os
@@ -39,26 +41,38 @@ import fxlib
 
 # ---- Settings (all can be changed as name=value, also while it runs: vis set boxes=8) -------------------------
 DEFAULTS = SimpleNamespace(
-    SHOW="person",     # inside the outline: "person" = only ever the person, "all" = also the wall
-    WHERE="inside",    # the strips: "inside" = cut off at the person's outline, "outside" = also next to them
-    BOXES=4,           # how many strips at most; 0 = only the outline
-    BOX_SIZE=15,       # how wide the strips are, in % of the person's width
-    PACE=0.8,          # average seconds before something else shows
-    SHIFT=100,         # how far to the side the picture is taken from, in % of the person's width
+    WHERE="outside",   # the cut-outs: "outside" = they can slide off the person, "inside" = cut off at the outline
+    SHORTEST=1.5,      # each thing that happens lasts at least this many seconds
+    LONGEST=5.0,       # and at most this many; how long is drawn anew each time
+    NORMAL=30,         # % of the changes that go back to the normal person
+    GLIDE=70,          # % of the changes that glide; the others jump
+    SHIFT=100,         # how far to the side things move, in %; 100 = about the width of the person
     BACK=3.0,          # how many seconds back the past goes at most
-    NORMAL=25,         # % of the changes that go back to the normal person (the boxes go on)
+    LAYERS=3,          # how many upright sections go their own way at most; 0 = none
+    LAYER_SIZE=25,     # how wide they are, in % of the person's width; they vary around this
 )
-CHOICES = {"SHOW": ("person", "all"), "WHERE": ("inside", "outside")}
+CHOICES = {"WHERE": ("inside", "outside")}
 MIN_AREA = 1500        # pixels; smaller person outlines are ignored (false detections)
 SMALL_HOLE = 0.03      # holes in an outline up to this share of its size are filled
-SLIDE = (0.25, 0.9)    # seconds a slide takes; half of the changes slide, the others jump
-MAX_BACK = 10.0        # seconds of pictures that are kept at most (about 45 MB a second)
+MAX_BACK = 10.0        # seconds of pictures that are kept at most (about 35 MB a second)
 
 _rng = np.random.default_rng()
 
 
 def parse_settings(words, base):
     return fxlib.parse_named(words, base, CHOICES)
+
+
+def play_time(s):
+    """How long the next thing lasts, in seconds. Short ones are drawn a little more often than long ones."""
+    low, high = sorted((max(s.SHORTEST, 0.1), max(s.LONGEST, 0.1)))
+    return float(np.exp(_rng.uniform(np.log(low), np.log(high))))
+
+
+def another(kinds, chances, last):
+    """One of the kinds at random, but not the last one again."""
+    chances = np.array([0.0 if kind == last else chance for kind, chance in zip(kinds, chances)])
+    return str(_rng.choice(kinds, p=chances / chances.sum()))
 
 
 class Person:
@@ -69,6 +83,7 @@ class Person:
         self.mask = mask
         self.left, self.top, self.width, self.height = cv2.boundingRect(mask)
         self.x, self.y = self.left + self.width // 2, self.top
+        self.picture_width = mask.shape[1]
 
 
 def find_people(objects, geometry, width, height):
@@ -84,185 +99,234 @@ def find_people(objects, geometry, width, height):
 
 
 def piece(picture, left, top, width, height):
-    """A rectangle out of the picture; what is beyond an edge comes from the other side."""
-    rows = np.arange(top, top + height) % picture.shape[0]
-    cols = np.arange(left, left + width) % picture.shape[1]
-    return picture[rows[:, None], cols]
+    """A rectangle out of the picture; beyond an edge it is mirrored."""
+    def mirrored(start, count, size):
+        i = np.arange(start, start + count) % (2 * size)
+        return np.where(i < size, i, 2 * size - 1 - i)
+    return picture[mirrored(top, height, picture.shape[0])[:, None], mirrored(left, width, picture.shape[1])]
+
+
+class Motion:
+    """How something gets from A to B in a lively way: its own uneven speed, a slow sway around the way there, and
+    glitches, when it is somewhere else for a few pictures. Something that jumps also moves to new places and stays there
+    for a while. Every one has its own character: how nervous, how far, how fast."""
+
+    def __init__(self, start, length, glitches, jump=0.0):
+        """glitches: how many bursts a second, on average. jump: how far the new places are, as a share of the person's
+        width; 0 = it glides."""
+        self.start, self.length = start, length
+        # Uneven speed: smooth noise, slow at both ends, added up to the way covered so far (0..1).
+        points = max(16, min(int(length * 20), 400))
+        calm = max(3, int(points * min(0.25, 0.3 / length)))
+        noise = np.convolve(_rng.normal(size=points + 2 * calm), np.ones(calm) / np.sqrt(calm), "same")[calm:-calm]
+        speed = np.exp(1.1 * noise) * (0.15 + np.sin(np.pi * np.linspace(0, 1, points)))
+        way = np.concatenate([[0.0], np.cumsum(speed)])
+        self.way = way / way[-1]
+        # Sway: two slow waves each way, (size, turns a second, where it begins); x in widths, y in heights.
+        self.sway = [[(size * _rng.uniform(0.4, 1.0), _rng.uniform(*speeds), _rng.uniform(0, 2 * np.pi))
+                      for speeds in ((0.2, 0.6), (0.7, 1.5))] for size in (0.035, 0.018)]
+        self.glitches = []                     # (from, to, x, y): each burst is one to three jerks right after each other
+        nervous, far, slow = np.exp(_rng.normal(0, 0.7)), _rng.uniform(0.05, 0.22), _rng.uniform(0.7, 2.0)
+        fits = start + _rng.uniform(0, length, int(_rng.integers(1, 2 + int(length / 2))))        # most bursts come in fits
+        for _ in range(int(_rng.poisson(min(glitches * nervous, 5) * length))):
+            at = _rng.choice(fits) + _rng.normal() * 0.3 if _rng.random() < 0.65 else start + _rng.uniform(0, length)
+            for _ in range(int(_rng.integers(1, 5))):
+                till = at + slow * _rng.uniform(0.04, 0.13)
+                up = _rng.normal() * 0.05 if _rng.random() < 0.5 else 0.0
+                self.glitches.append((at, till, _rng.normal() * far, up))
+                at = till
+        self.places = [(start, 0.0, 0.0)]      # (from when, x, y)
+        wait, at = _rng.uniform(0.3, 1.2), start
+        while jump:
+            at += min(max(wait * np.exp(_rng.normal(0, 0.8)), 0.08), 4.0)
+            if at >= start + length:
+                break
+            home = _rng.random() < 0.2
+            self.places.append((at, 0.0, 0.0) if home else (at, _rng.normal() * jump, _rng.normal() * 0.04))
+
+    def at(self, now):
+        """(way covered 0..1, x, y): x and y come on top, as shares of the person's width and height."""
+        t = min(max((now - self.start) / self.length, 0.0), 1.0)
+        way = float(np.interp(t * (len(self.way) - 1), np.arange(len(self.way)), self.way))
+        fade = min(1.0, 4 * t, 4 * (1 - t))    # no sway at the ends, so that the next one can go on from there
+        x, y = (fade * sum(size * np.sin(2 * np.pi * turns * (now - self.start) + begin) for size, turns, begin in waves)
+                for waves in self.sway)
+        _, px, py = next(place for place in reversed(self.places) if place[0] <= now or place is self.places[0])
+        x, y = x + px, y + py
+        for begin, end, gx, gy in self.glitches:
+            if begin <= now < end:
+                return way, x + gx, y + gy
+        return way, x, y
+
+
+class Layer:
+    """One cut-out in the shape of a person. cut, moved: (from, to) how far the cut-out itself, and the picture in it, are
+    moved to the side while the scene lasts, as a share of the person's width. rise: the same up (-) or down (+) for the
+    picture, as a share of the height. late: seconds it is behind the others."""
+
+    def __init__(self, cut=(0.0, 0.0), moved=(0.0, 0.0), inside=False, rise=(0.0, 0.0), late=0.0):
+        self.cut, self.moved, self.inside, self.rise, self.late = cut, moved, inside, rise, late
 
 
 class Scene:
-    """What shows inside the outlines for a while."""
+    """What happens to the people for a while."""
 
     def __init__(self, s, now, people, before):
         self.start = now
-        self.end = now + s.PACE * _rng.uniform(0.4, 1.7)
-        self.delay = 0.0                       # seconds back
-        self.lags = []                         # lag: (seconds back, how far behind as a share of the person's width), oldest first
-        self.slices = None                     # repeat: (number, width as a share of the person, from the right?)
-        self.shift = (0.0, 0.0)                # taken from this far away, as a share of the person's width and height
-        if _rng.random() * 100 < s.NORMAL:
-            self.kind = "normal"
-        elif len(people) > 1 and _rng.random() < 0.5:
+        glide = _rng.random() * 100 < s.GLIDE
+        self.length = play_time(s)
+        self.end = now + self.length
+        self.delay = 0.0                       # past: seconds back
+        self.pair = None                       # swap: (whose outline, who slides into it)
+        self.layers = []
+        reach = s.SHIFT / 100
+        self.motion = Motion(now, self.length, 0.7 if glide else 1.5, 0.0 if glide else 0.35 * reach)
+        last = before.effect if before else None
+        # Towards the side where the picture has the most room beside the person, most of the time.
+        one = people[int(_rng.integers(len(people)))]
+        room_left = one.left > one.picture_width - one.left - one.width
+        side = (1 if room_left else -1) * (1 if _rng.random() < 0.7 else -1)      # 1 = things move to the right
+
+        if _rng.random() * 100 < s.NORMAL and before and before.kind != "normal":
+            self.kind, self.effect = "normal", last
+            return
+        if len(people) > 1 and _rng.random() < 0.5:
             self.kind = "swap"
-        elif s.SHOW == "person":
-            self.kind = str(_rng.choice(["lag", "shift", "repeat"], p=[0.65, 0.15, 0.2]))
         else:
-            self.kind = str(_rng.choice(["beside", "past", "repeat"], p=[0.45, 0.35, 0.2]))
-        if self.kind == "lag":
-            count, longest = int(_rng.integers(1, 4)), _rng.uniform(min(0.4, s.BACK), s.BACK)
-            side, step = _rng.choice([-1, 1]), _rng.uniform(0.07, 0.17) * s.SHIFT / 100
-            self.lags = [(longest * k / count, side * step * k) for k in range(count, 0, -1)]
-        elif self.kind == "shift":
-            self.shift = (_rng.choice([-1, 1]) * _rng.uniform(0.12, 0.4) * s.SHIFT / 100, 0.0)
-        elif self.kind == "beside":
-            self.shift = (_rng.choice([-1, 1]) * _rng.uniform(0.3, 1.1) * s.SHIFT / 100,
-                          _rng.uniform(-0.25, 0.25) if _rng.random() < 0.3 else 0.0)
+            self.kind = another(["window", "leave", "repeat", "past"], [0.35, 0.3, 0.2, 0.15 if s.BACK > 0 else 0.0], last)
+        self.effect = self.kind                # the last thing that happened, also while the person is normal after it
+
+        if self.kind == "window":
+            far = side * reach * (_rng.uniform(0.2, 0.55) if _rng.random() < 0.5 else _rng.uniform(0.8, 1.2))
+            rise = _rng.uniform(-0.18, 0.18) if _rng.random() < 0.4 else 0.0
+            moved, up = ((0.0, far), (0.0, rise)) if glide else ((far, far), (rise, rise))
+            if _rng.random() < 0.4:            # back to the person instead of away
+                moved, up = moved[::-1], up[::-1]
+            self.layers = [Layer(moved=moved, rise=up)]
+        elif self.kind == "leave":
+            away = -side * reach * _rng.uniform(0.6, 1.3)
+            path = (0.0, away) if _rng.random() < 0.5 else (away, 0.0)
+            if not glide:
+                path = (away * _rng.uniform(0.15, 0.6),) * 2
+            room = side * max(reach, 0.3) * _rng.uniform(1.0, 1.3)
+            self.layers = [Layer(cut=path, moved=(room, room * _rng.uniform(0.85, 1.15)))]
+        elif self.kind == "repeat":
+            step = side * reach * _rng.uniform(0.12, 0.28)
+            for k in range(1, int(_rng.integers(2, 5))):
+                path = (step * k, 0.0 if glide else step * k)
+                self.layers.append(Layer(cut=path, moved=path, inside=True, late=0.07 * k))
         elif self.kind == "past":
             self.delay = _rng.uniform(min(0.5, s.BACK), s.BACK)
-            if _rng.random() < 0.3:
-                self.shift = (_rng.uniform(-0.5, 0.5) * s.SHIFT / 100, 0.0)
-        elif self.kind == "repeat":
-            self.slices = (int(_rng.integers(2, 5)), _rng.uniform(0.12, 0.3), _rng.random() < 0.5)
-        # A slide starts from where the picture is taken now; it only makes sense within the same moment.
-        self.slide = _rng.uniform(*SLIDE) if _rng.random() < 0.5 else 0.0
-        self.origin = before.shift_at(now) if before and not before.delay and not self.delay else (0.0, 0.0)
-
-    def shift_at(self, now):
-        if not self.slide:
-            return self.shift
-        t = min((now - self.start) / self.slide, 1.0)
-        t = t * t * (3 - 2 * t)                # eases in and out
-        return tuple(a + (b - a) * t for a, b in zip(self.origin, self.shift))
+            self.layers = [Layer(moved=(side * reach if glide else 0.0, 0.0))]
+        else:
+            who = int(_rng.integers(len(people)))
+            other = int(_rng.choice([i for i in range(len(people)) if i != who]))
+            self.pair = who, other
+            self.layers = [Layer(moved=(0.0 if glide else 1.0, 1.0))]      # here 1 = all the way from the other one
 
 
-class Box:
-    """A rectangle that stays at the same spot on the person while it lives."""
+def moved_mask(mask, dx):
+    """The mask moved dx pixels to the side; what comes in is empty."""
+    new = np.zeros_like(mask)
+    if 0 <= dx < mask.shape[1]:
+        new[:, dx:] = mask[:, :mask.shape[1] - dx]
+    elif -mask.shape[1] < dx < 0:
+        new[:, :dx] = mask[:, -dx:]
+    return new
 
-    def __init__(self, s, now, people):
-        self.end = now + s.PACE * _rng.uniform(0.15, 1.3)
-        self.rest = self.end + s.PACE * _rng.uniform(0.0, 0.5)         # then this place stays empty for a moment
+
+class Section:
+    """An upright part of one person that goes its own way for a while. Places, sizes and moves are shares of the person's
+    width; up and down of their height."""
+
+    def __init__(self, s, now, people, last=None):
+        self.start = now
+        glide = _rng.random() * 100 < s.GLIDE
+        self.length = play_time(s)
+        self.rest = now + self.length + play_time(s) * _rng.uniform(0.0, 0.5)    # then this one is gone for a moment
+        self.motion = Motion(now, self.length, 0.8 if glide else 1.5, 0.0 if glide else 0.25 * s.SHIFT / 100)
         self.who = int(_rng.integers(len(people)))
-        person = people[self.who]
-        self.width = max(4, int(person.width * s.BOX_SIZE / 100 * _rng.uniform(0.4, 1.6)))
-        self.height = person.height + 2        # many run all the way from head to feet, the rest are a good part of that
-        self.y = -1                            # x, y: from the person's middle and top
-        if _rng.random() < 0.5:
-            self.height = max(int(person.height * _rng.uniform(0.35, 0.8)), 2 * self.width)
-            self.y = int(_rng.uniform(0, max(person.height - self.height, 1)))
-        self.x = self._column(person)
-        if s.WHERE == "outside":
-            self.x += int(_rng.uniform(-0.6, 0.6) * person.width)
-        self.kind = str(_rng.choice(["trade", "past"]) if s.SHOW == "person" else
-                        _rng.choice(["trade", "beside", "past"], p=[0.4, 0.2, 0.4]))
-        self.delay = _rng.uniform(min(0.3, s.BACK), s.BACK) if self.kind == "past" else 0.0
-        self.other = None                      # trade: the spot on the person it trades places with
-        if self.kind == "trade":
-            self.other = (self._column(person), self.y)
-        elif self.kind == "beside":
-            self.other = (self.x + int(_rng.choice([-1, 1]) * _rng.uniform(0.8, 1.4) * person.width * max(s.SHIFT, 30) / 100), self.y)
+        self.kind = another(["shift", "room", "past", "repeat"], [0.3, 0.25, 0.25, 0.2], last)
+        self.size = s.LAYER_SIZE / 100 * _rng.uniform(0.4, 1.7)
+        self.shaped = _rng.random() < 0.5      # sides in the shape of the person instead of straight
+        # Straight: the left side, from the person's left. Shaped: how far the outline is moved for the first side.
+        begin = _rng.uniform(0.05, 0.95) - self.size / 2 if not self.shaped else _rng.choice([-1, 1]) * _rng.uniform(0.03, 0.5)
+        self.place = (begin, begin + (_rng.uniform(-0.35, 0.35) if glide and _rng.random() < 0.6 else 0.0))
+        reach, side = s.SHIFT / 100, _rng.choice([-1, 1])
+        self.delay = 0.0
+        self.rise = _rng.uniform(-0.15, 0.15) if _rng.random() < 0.4 else 0.0
+        if self.kind == "shift":
+            move = side * reach * _rng.uniform(0.15, 0.6)
+        elif self.kind == "room":
+            move = side * max(reach, 0.3) * _rng.uniform(1.0, 1.3)
+        elif self.kind == "past":
+            self.delay = _rng.uniform(min(0.3, s.BACK), s.BACK)
+            move = side * reach * _rng.uniform(0.0, 0.15)
+        else:
+            move = side * self.size
+        self.move = (move * _rng.uniform(0.3, 0.9) if glide and self.kind == "shift" else move, move)
 
-    def _column(self, person):
-        """The left edge of the strip around a random place on the body; wide parts of the body are picked more often."""
-        xs = np.nonzero(person.mask[person.top:person.top + person.height:4, person.left:person.left + person.width:4])[1]
-        return int(xs[_rng.integers(len(xs))]) * 4 + person.left - person.x - self.width // 2
+    def at(self, now):
+        """(place, to the side, up or down) now."""
+        way, x, y = self.motion.at(now)
+        place, move = (a + (b - a) * way for a, b in (self.place, self.move))
+        return place + x, move + x, self.rise + y
 
 
 def make_effect(s):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
     between frames."""
-    history = []                               # (time, frame, [(x, y) of each person], outline of all), oldest first
+    history = []                               # (time, frame, [(x, y) of each person]), oldest first
     state = {"scene": None}
-    boxes = []
+    sections = []
 
     def back(delay, now):
-        """The picture from that long ago (or the oldest there is), where the people were in it, and their outlines."""
-        for then in reversed(history):
-            if now - then[0] >= delay:
-                return then[1:]
+        """The picture from that long ago (or the oldest there is), and where the people were in it."""
+        for taken, picture, spots in reversed(history):
+            if now - taken >= delay:
+                return picture, spots
         return history[0][1:]
 
-    def draw_box(out, person, box, now, at, source):
-        """The box at spot `at` on the person shows what is at spot `source`."""
-        _, picture, _, body = history[-1]
-        dx = dy = 0
-        if box.delay:
-            picture, spots, body = back(box.delay, now)
-            if box.who < len(spots):
-                dx, dy = spots[box.who][0] - person.x, spots[box.who][1] - person.y
-        height, width = out.shape[:2]
-        left, top = person.x + at[0], person.y + at[1]
-        x0, y0, x1, y1 = max(left, 0), max(top, 0), min(left + box.width, width), min(top + box.height, height)
-        if x0 >= x1 or y0 >= y1:
+    def draw(out, picture, person, cut, down, dx, dy, inside):
+        """The shape of the person, moved by cut, down, filled with the picture moved by dx, dy."""
+        left, right = max(person.left + cut, 0), min(person.left + cut + person.width, out.shape[1])
+        top, bottom = max(person.top + down, 0), min(person.top + down + person.height, out.shape[0])
+        if left >= right or top >= bottom:
             return
-        spot = (person.x + source[0] + (x0 - left) + dx, person.y + source[1] + (y0 - top) + dy, x1 - x0, y1 - y0)
-        new = piece(picture, *spot)
-        where = person.mask[y0:y1, x0:x1] if s.WHERE == "inside" else None
-        if s.SHOW == "person":                 # only where the source shows a person
-            source_body = piece(body, *spot)
-            where = source_body if where is None else cv2.bitwise_and(where, source_body)
-        if where is None:
-            out[y0:y1, x0:x1] = new
-        else:
-            cv2.copyTo(new, where, out[y0:y1, x0:x1])
+        where = person.mask[top - down:bottom - down, left - cut:right - cut]
+        if inside:
+            where = cv2.bitwise_and(where, person.mask[top:bottom, left:right])
+        new = piece(picture, left - dx, top - dy, right - left, bottom - top)
+        cv2.copyTo(new, where, out[top:bottom, left:right])
 
-    def draw_lag(out, person, i, scene, now):
-        """The earlier ones over the person, the oldest at the bottom. They are where they really were, but at most half a
-        body away, so something of them always falls inside the outline; plus a step to the side each, so that they also
-        show on somebody who stands still."""
-        area = slice(person.top, person.top + person.height), slice(person.left, person.left + person.width)
-        for delay, step in scene.lags:
-            picture, spots, body = back(delay, now)
-            if i >= len(spots):
-                continue
-            real = spots[i][0] - person.x, spots[i][1] - person.y
-            limit = person.width // 2, person.height // 5
-            grow = min((now - scene.start) / scene.slide, 1.0) if scene.slide else 1.0
-            shown = (max(-limit[0], min(limit[0], real[0])) + int(step * person.width * grow), max(-limit[1], min(limit[1], real[1])))
-            spot = (person.left + real[0] - shown[0], person.top + real[1] - shown[1], person.width, person.height)
-            cv2.copyTo(piece(picture, *spot), cv2.bitwise_and(person.mask[area], piece(body, *spot)), out[area])
-
-    def fill_outline(out, people, i, scene, now):
-        person = people[i]
-        if scene.lags:
-            return draw_lag(out, person, i, scene, now)
-        _, picture, _, body = history[-1]
-        dx = dy = 0
-        if scene.delay:
-            picture, spots, body = back(scene.delay, now)
-            if i < len(spots):
-                dx, dy = spots[i][0] - person.x, spots[i][1] - person.y
-        elif scene.kind == "swap":
-            other = people[(i + 1) % len(people)]
-            dx, dy = other.x - person.x, other.y - person.y
-        share = scene.shift_at(now)
-        dx, dy = dx + int(share[0] * person.width), dy + int(share[1] * person.height)
-        if not (dx or dy or scene.delay or scene.slices):
-            return
+    def draw_section(out, frame, person, one, now):
+        place, move, rise = one.at(now)
         left, top, width, height = person.left, person.top, person.width, person.height
-        new = piece(picture, left + dx, top + dy, width, height)
-        body = piece(body, left + dx, top + dy, width, height)
-        if scene.slices:
-            count, size, from_right = scene.slices
-            size = max(4, int(size * width))
-            source = np.arange(width)
-            source = np.where(source < count * size, source % size, source - (count - 1) * size)
-            if from_right:
-                source = width - 1 - source[::-1]
-            new, body = new[:, source], body[:, source]
-        area = slice(top, top + height), slice(left, left + width)
-        where = person.mask[area]
-        if s.SHOW == "person":                 # where the source has no person, the person themself stays
-            where = cv2.bitwise_and(where, body)
-        cv2.copyTo(new, where, out[area])
+        size = max(2, int(one.size * width))
+        rows = slice(top, top + height)
+        where = person.mask[rows, left:left + width].copy()
+        if one.shaped:
+            # What lies between the outline moved by `first` and by `second`.
+            first = int(place * width)
+            second = first + (size if place > 0 else -size)
+            where &= moved_mask(where, first)
+            where &= 1 - moved_mask(person.mask[rows, left:left + width], second)
+        else:
+            first = int(place * width)
+            where[:, :max(first, 0)] = 0
+            where[:, max(first + size, 0):] = 0
+        picture, dx, dy = frame, int(move * width), int(rise * height)
+        if one.delay:
+            picture, spots = back(one.delay, now)
+            if one.who < len(spots):           # to where the person is now
+                dx, dy = dx + person.x - spots[one.who][0], dy + person.y - spots[one.who][1]
+        cv2.copyTo(piece(picture, left - dx, top - dy, width, height), where, out[rows, left:left + width])
 
     def effect(frame, objects, geometry):
         height, width = frame.shape[:2]
         now = time.monotonic()
         people = find_people(objects, geometry, width, height)
-        everybody = np.zeros((height, width), dtype=np.uint8)
-        for p in people:
-            everybody |= p.mask
-        history.append((now, frame, [(p.x, p.y) for p in people], everybody))
+        history.append((now, frame, [(p.x, p.y) for p in people]))
         while now - history[0][0] > min(s.BACK, MAX_BACK) + 0.5:
             del history[0]
         out = frame.copy()
@@ -270,24 +334,34 @@ def make_effect(s):
             return out
 
         scene = state["scene"]
-        if scene is None or now >= scene.end:
+        if scene is None or now >= scene.end or (scene.pair and max(scene.pair) >= len(people)):
             scene = state["scene"] = Scene(s, now, people, scene)
-        for i in range(len(people)):
-            fill_outline(out, people, i, scene, now)
-
-        del boxes[s.BOXES:]
-        while len(boxes) < s.BOXES:
-            boxes.append(Box(s, now, people))
-        for i, box in enumerate(boxes):
-            if now >= box.rest:
-                box = boxes[i] = Box(s, now, people)
-            if now >= box.end or box.who >= len(people):
+        picture, spots = back(scene.delay, now) if scene.delay else (frame, None)
+        for i, person in enumerate(people):
+            if scene.pair and i != scene.pair[0]:
                 continue
-            person = people[box.who]
-            here = (box.x, box.y)
-            draw_box(out, person, box, now, here, box.other or here)
-            if box.kind == "trade":
-                draw_box(out, person, box, now, box.other, here)
+            for layer in scene.layers:
+                way, x, y = scene.motion.at(now - layer.late)
+                cut, moved, rise = (a + (b - a) * way for a, b in (layer.cut, layer.moved, layer.rise))
+                # A cut-out that can move sways itself, with what is in it; otherwise only what is in it sways.
+                cut, down = (int((cut + x) * person.width), int(y * person.height)) if layer.cut != (0.0, 0.0) else (0, 0)
+                dx, dy = int((moved + x) * person.width), int((rise + y) * person.height)
+                if scene.pair:
+                    other = people[scene.pair[1]]
+                    dx += int(moved * (person.x - other.x - person.width))
+                    dy += int(moved * (person.y - other.y))
+                elif spots and i < len(spots):                  # the past: to where the person is now
+                    dx, dy = dx + person.x - spots[i][0], dy + person.y - spots[i][1]
+                draw(out, picture, person, cut, down, dx, dy, layer.inside or s.WHERE == "inside")
+
+        del sections[s.LAYERS:]
+        while len(sections) < s.LAYERS:
+            sections.append(Section(s, now, people))
+        for i, one in enumerate(sections):
+            if now >= one.rest:
+                one = sections[i] = Section(s, now, people, one.kind)
+            if now < one.start + one.length and one.who < len(people):
+                draw_section(out, frame, people[one.who], one, now)
         return out
 
     return effect

@@ -4,8 +4,12 @@
 target/
 __pycache__/
 /karaoke/cache/
+/cache/
 
 # Changes every time something runs
 /logs/
 /run/
 *.log
+
+# Recordings of the user, only for testing the effects
+test-video/

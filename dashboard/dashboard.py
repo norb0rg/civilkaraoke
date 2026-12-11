@@ -25,23 +25,32 @@ import params
 from monitor import Monitor
 from terminal import Tee, Terminal
 
+# The karaoke tab is a project of its own (~/karaoke). Without it, the rest of the dashboard works as before.
+sys.path.append(str(Path.home() / "karaoke"))
+try:
+    import player as karaoke
+except ImportError as e:
+    karaoke = None
+    print(f"No karaoke tab: {e}", file=sys.stderr)
+
 PORT = 8080
 VIS = "/home/norb0rg/vision/vis"
-VIDEOS = Path.home() / "Videos"
 PRESETS = Path("/home/norb0rg/vision/fx/presets")
 PAGE = Path(__file__).with_name("index.html")
 
 # task -> (label, group, what it can take)
 TASKS = {
     "feed":            ("Camera feed", "Camera", set()),
-    "trail":           ("Trail", "Effects", set()),
-    "video-trail":     ("Video trail", "Effects", {"magenta", "video"}),
+    "trail":           ("Trail", "Effects", {"settings"}),
+    "video-trail":     ("Video trail", "Effects", {"settings"}),
     "mosh-person":     ("Mosh person / background", "Effects", {"settings"}),
     "body-swap":       ("Body swap", "Effects", {"settings"}),
     "blocked":         ("Blocked", "Effects", {"settings"}),
+    "singer":          ("Singer", "Effects", {"settings"}),
     "mosh":            ("Mosh", "Effects", set()),
     "echo":            ("Echo", "Effects", set()),
     "personface":      ("Person + face", "Hailo", set()),
+    "track":           ("Person tracking", "Hailo", set()),
     "pose":            ("Pose", "Hailo", set()),
     "detect":          ("Detect", "Hailo", set()),
     "seg":             ("Segmentation", "Hailo", set()),
@@ -54,7 +63,7 @@ TASKS = {
 # effects share one Hailo model and one stream, so the running one can make the preview of another, or change into it
 # without a restart (vis switch).
 PERSON = {"trail", "video-trail", "mosh-person", "body-swap", "blocked"}
-NO_HAILO = {"feed", "mosh", "echo"}
+NO_HAILO = {"feed", "mosh", "echo", "singer"}
 STREAMS = {}   # task -> stream path, read from vis list
 
 state = {"busy": None, "log": []}
@@ -63,10 +72,9 @@ last_preview = []   # [task, settings] of the preview last asked for here
 lock = threading.Lock()
 
 
-def vis(*args, env=None):
+def vis(*args):
     """Run vis, return its output."""
-    proc = subprocess.run([VIS, *args], capture_output=True, text=True, timeout=120,
-                          env={**os.environ, **(env or {})})
+    proc = subprocess.run([VIS, *args], capture_output=True, text=True, timeout=120)
     return (proc.stdout + proc.stderr).strip()
 
 
@@ -135,12 +143,13 @@ def streams_up(now):
 
 
 def outdated(now):
-    """Did the running person effect start before its scripts were last changed? Then it doesn't know the new settings,
-    and has to be restarted once."""
-    effect = next((t for t in now["running"] if t in PERSON), None)
+    """Did the running person effect or Singer start before its scripts were last changed? Then it doesn't know the new
+    settings, and has to be restarted once."""
+    effect = next((t for t in now["running"] if t in PERSON or t == "singer"), None)
+    scripts = [Path.home() / "karaoke/stream.py"] if effect == "singer" else (Path(VIS).parent / "fx").glob("*.py")
     try:
         return bool(effect) and (Path(VIS).parent / "run" / f"{effect}.pid").stat().st_mtime < max(
-            f.stat().st_mtime for f in (Path(VIS).parent / "fx").glob("*.py"))
+            f.stat().st_mtime for f in scripts)
     except OSError:
         return False
 
@@ -156,12 +165,6 @@ def look_word(req):
     return look
 
 
-def videos():
-    files = sorted((p for p in VIDEOS.iterdir() if p.is_file() and not p.name.startswith(".")),
-                   key=lambda p: p.stat().st_mtime, reverse=True) if VIDEOS.is_dir() else []
-    return [p.name for p in files]
-
-
 def setting_words(group, req):
     """The filled-in settings as name=value words; empty ones are left out, so the script's default applies."""
     words = []
@@ -173,8 +176,9 @@ def setting_words(group, req):
 
 
 def task_params(task, req):
-    """The settings of a task; of the mosh only those that do something in the area asked for."""
-    area = req.get("area") or "person"
+    """The settings of a task; of the mosh and the trail only those that do something in the area or style asked for."""
+    first = params.SETTINGS[task][0]
+    area = req.get(first["key"]) or params.default_of(first)
     return [q for q in params.SETTINGS[task] if q["areas"] is None or area in q["areas"]]
 
 
@@ -187,13 +191,17 @@ def live_words(task, req):
         words = setting_words(group, req)
         given = {w.split("=")[0] for w in words}
         return words + [f"{q['key']}={params.default_of(q)}" for q in group if q["key"] not in given]
-    if "video" in can:
-        files = videos()
-        name = req.get("video") or (files[0] if files else "")
-        if name not in files:
-            raise ValueError("unknown video")
-        return [f"color={'magenta' if req.get('magenta') else 'none'}", f"video={name}"]
     return []
+
+
+def video_sound():
+    """What Video trail wrote for the page that plays its sound (video_trail.py), or None."""
+    try:
+        sound = json.loads((Path(VIS).parent / "run/video.sound").read_text())
+        os.kill(sound["pid"], 0)            # left behind by a program that is gone?
+        return sound
+    except (OSError, ValueError):
+        return None
 
 
 def song_words(req):
@@ -206,8 +214,8 @@ def apply_changes(task, words, req, old=None):
     now, did = status(), False
     kar = req.get("karaoke") or {}
     if old:
-        if task == "video-trail":
-            words = [*words, f"sound={'off' if kar.get('on') else 'on'}"]       # no video sound under the click track
+        if task == "video-trail" and kar.get("on"):
+            words = [*words, "sound=off"]       # no video sound under the click track
         log(f"> switch {task} " + " ".join(words))
         out = vis("switch", task, *words)
         log(out)
@@ -272,24 +280,17 @@ def start_preview(task, words):
 
 
 def build_start(req):
-    """Request from the page -> (vis words, extra environment). Raises ValueError on bad input."""
+    """Request from the page -> (task, vis words). Raises ValueError on bad input."""
     task = req.get("task")
     if task not in TASKS:
         raise ValueError(f"unknown task {task!r}")
     can = TASKS[task][2]
-    words, env = [], {}
-    words.append(look_word(req))   # always said, also "off", so it replaces the look that is on now
-    if "magenta" in can and req.get("magenta"):
-        words.append("magenta")
+    words = [look_word(req)]       # always said, also "off", so it replaces the look that is on now
     if (req.get("karaoke") or {}).get("on"):
         words += ["karaoke", *song_words(req["karaoke"])]
     if "settings" in can:
         words += setting_words(task_params(task, req), req)
-    if "video" in can and req.get("video"):
-        if req["video"] not in videos():
-            raise ValueError("unknown video")
-        env["VIDEO_FILE"] = str(VIDEOS / req["video"])
-    return task, words, env
+    return task, words
 
 
 def run_action(name, fn):
@@ -322,7 +323,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/":
+        if karaoke and re.match(r"/karaoke(/|\?|$)", self.path):
+            karaoke.handle_get(self)
+        elif self.path == "/":
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
             self._send(200, {
@@ -331,14 +334,18 @@ class Handler(BaseHTTPRequestHandler):
                            "info": params.TASK_INFO.get(t, ""), "brief": params.OPTIONS_BRIEF.get(t, "")}
                           for t, (l, g, c) in TASKS.items()],
                 "looks": sorted(p.stem for p in PRESETS.glob("*.json")),
-                "videos": videos(),
                 "settings": {t: [params.for_page(q) for q in group] for t, group in params.SETTINGS.items()},
+                "sets": params.SETS,
                 "karaoke": [params.for_page(q) for q in params.KARAOKE_PARAMS],
                 "info": params.OPTION_INFO,
             })
+        elif self.path == "/api/video-sound":   # Video trail with the sound from this page: which video, and when it started by the Pi's clock
+            self._send(200, {"sound": video_sound(), "time": time.time() * 1000})
         elif self.path == "/api/state":
-            now = status()
-            self._send(200, {**now, "up": streams_up(now), "outdated": outdated(now), "busy": state["busy"], "log": state["log"], "monitor": monitor.get(), "errors": monitor.errors.latest(3), "terminal": terminal.latest(80)})
+            now, health = status(), monitor.get()
+            if karaoke and "singer" in now["running"]:      # its picture comes from a browser, not from an ffmpeg the monitor can count
+                health = {**health, "fps": {**health["fps"], "singer": karaoke.show["report"].get("fps")}}
+            self._send(200, {**now, "up": streams_up(now), "outdated": outdated(now), "busy": state["busy"], "log": state["log"], "monitor": health, "errors": monitor.errors.latest(3), "terminal": terminal.latest(80)})
         else:
             self._send(404, {"error": "not found"})
 
@@ -349,9 +356,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "bad request"})
 
+        if karaoke and self.path.startswith("/karaoke/"):
+            return karaoke.handle_post(self, req)
         if self.path == "/api/start":
             try:
-                task, words, env = build_start(req)
+                task, words = build_start(req)
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             show = bool(req.get("projector", True))
@@ -372,13 +381,12 @@ class Handler(BaseHTTPRequestHandler):
                 words.append("from-preview")
 
             def start():
-                desc = " ".join([task, *words]) + (f"  (video: {Path(env['VIDEO_FILE']).name})" if env else "")
-                log(f"> {'show' if show else 'start'} {desc}")
+                log(f"> {'show' if show else 'start'} {' '.join([task, *words])}")
                 if task == "feed":
                     vis("stop", "effects")    # then only the camera shows; vis stops the old effect in the other cases
                 if not show:
                     vis("hide")
-                log(vis("show" if show else "start", task, *words, env=env))
+                log(vis("show" if show else "start", task, *words))
                 last_song[:] = song_words(req["karaoke"]) if (req.get("karaoke") or {}).get("on") else []
             ok = run_action(f"Starting {TASKS[task][0]}", start)
         elif self.path == "/api/stop":
@@ -400,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = run_action("Stopping", stop)
         elif self.path == "/api/camera":   # the camera feed; off stops everything, because every effect needs it
             try:
-                _, words, _ = build_start({**req, "task": "feed"})
+                _, words = build_start({**req, "task": "feed"})
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
 
@@ -439,6 +447,9 @@ class Handler(BaseHTTPRequestHandler):
             vis("preview", "off")
             log("> set " + " ".join(words))
             return self._send(200, {"ok": True, "applied": done})
+        elif self.path == "/api/again":   # play the video of Video trail from the start
+            done = confirmed("video-trail", lambda: log(vis("set", f"turn={int(time.time())}"))) if "video-trail" in status()["running"] else False
+            return self._send(200, {"ok": done, "applied": done})
         elif self.path == "/api/look":   # on what is running, without restarting it
             try:
                 look = look_word(req)

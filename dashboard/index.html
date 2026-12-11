@@ -14,6 +14,9 @@
          font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
   header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
+  nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
   #status { color: var(--dim); flex: 1; }
   #status b { color: var(--ok); font-weight: 600; }
   #busy { color: var(--warn); }
@@ -189,11 +192,13 @@
   #log { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--dim); white-space: pre-wrap;
          max-height: 220px; overflow: auto; margin: 0; }
   .hint { color: var(--dim); font-size: 12px; margin: 6px 0 0; }
+  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; } nav a { padding: 4px 8px; } }
 </style>
 </head>
 <body>
 <header>
   <h1>vis</h1>
+  <nav><a href="/" aria-current="page">Visuals</a><a href="/karaoke">Karaoke</a><a href="/karaoke/singer">Singer</a><a href="/karaoke/videos">Videos</a></nav>
   <div id="status">connecting…</div>
   <div id="busy"></div>
 </header>
@@ -235,7 +240,8 @@
     <details class="box" id="box-opts">
       <summary>Effect settings <span id="opts-state"></span></summary>
       <div id="opts" class="rows"></div>
-      <div class="row"><button class="act" id="defaults">Reset to defaults</button></div>
+      <div class="row"><button class="act" id="again" hidden>↻ Sing from the start</button><button class="act" id="defaults">Reset to defaults</button><span id="sets"></span></div>
+      <p class="hint" id="heard" role="status"></p>
     </details>
     <details class="box" id="box-kar">
       <summary>Karaoke <span id="kar-state"></span></summary>
@@ -298,9 +304,9 @@ async function api(path, body) {
 }
 
 let tasksShown = "";
-let hailoOpen = false;       // the Hailo list: hidden until Show is pressed
+const listOpen = {Effects: true, Hailo: false, ...JSON.parse(localStorage.getItem("vis-lists") || "{}")};       // the lists that Hide and Show fold; remembered
 function renderTasks() {
-  const now = selected + "|" + running + "|" + hailoOpen;         // only redrawn when something changed, so an open popup stays open
+  const now = selected + "|" + running + "|" + JSON.stringify(listOpen);         // only redrawn when something changed, so an open popup stays open
   if (now === tasksShown) return;
   tasksShown = now;
   const groups = {}, inUse = task(effectNow())?.person ? "seg8" : null;    // the Hailo model under the person effects (fxlib.py)
@@ -311,10 +317,10 @@ function renderTasks() {
     $("groups").append(h);
     h.insertAdjacentHTML("beforeend",
       `<button type="button" class="i" data-tip="group" data-group="${esc(name)}" aria-label="About ${esc(name)}">i</button>`);
-    if (name === "Hailo") {
-      h.insertAdjacentHTML("beforeend", `<button type="button" class="fold" aria-expanded="${hailoOpen}">${hailoOpen ? "Hide" : "Show"}</button>`);
-      h.lastChild.onclick = () => { hailoOpen = !hailoOpen; renderTasks(); };
-      if (!hailoOpen) continue;
+    if (name in listOpen) {
+      h.insertAdjacentHTML("beforeend", `<button type="button" class="fold" aria-label="${listOpen[name] ? "Hide" : "Show"} ${esc(name)}" aria-expanded="${listOpen[name]}">${listOpen[name] ? "Hide" : "Show"}</button>`);
+      h.lastChild.onclick = () => { listOpen[name] = !listOpen[name]; localStorage.setItem("vis-lists", JSON.stringify(listOpen)); renderTasks(); };
+      if (!listOpen[name]) continue;
     }
     const box = document.createElement("div"); box.className = "tasks";
     for (const t of tasks) {
@@ -339,8 +345,8 @@ function row(key, label, info, input, rec, limits) {
          (rec === undefined ? "" : `<span class="rec">${esc(rec)}</span>`) + `</div>`;
 }
 
-// Mosh person / background: which area is moshed is a toggle, and each area has its own set of options.
-const areaOf = id => optsOf(id).area || "person";
+// The first setting of the mosh (which area) and of the trail (which style) decides which of the others are shown.
+const areaOf = id => { const first = config.settings[id]?.[0]; return first && (optsOf(id)[first.key] || first.default); };
 const paramsOf = id => (config.settings[id] || []).filter(p => !p.areas || p.areas.includes(areaOf(id)));
 let areaChanged = 0;
 function keysRow(p) {     // a setting with a few choices, as keys side by side
@@ -357,8 +363,8 @@ function syncArea(s) {   // show the area that is really on (it can be changed f
 function paramRow(p) {
   if (p.keys) return keysRow(p);
   if (p.choices) return row(p.key, p.label, p.info,
-    `<select class="wide" id="o-${p.key}" data-k="${p.key}"><option value="">${esc(p.default)} (default)</option>` +
-    p.choices.filter(c => c !== p.default).map(c => `<option>${esc(c)}</option>`).join("") + `</select>`);
+    `<select class="wide" id="o-${p.key}" data-k="${p.key}"><option value="">${esc(p.texts?.[p.default] ?? p.default)} (default)</option>` +
+    p.choices.filter(c => c !== p.default).map(c => `<option value="${esc(c)}">${esc(p.texts?.[c] ?? c)}</option>`).join("") + `</select>`);
   return row(p.key, p.label, p.info,
     `<input type="range" id="o-${p.key}" data-k="${p.key}" data-default="${esc(p.default)}" min="${Math.min(p.slide[0], p.default)}"` +
     ` max="${Math.max(p.slide[1], p.default)}" step="${p.slide[2]}"><output for="o-${p.key}"></output>`,
@@ -382,16 +388,16 @@ function bindSlider(el, store, save, done) {
 }
 
 function renderOpts() {
-  const t = config.tasks.find(t => t.id === selected), can = new Set(t.can), opts = optsOf(selected), info = config.info;
-  const check = (k, label) => row(k, label, info[k], `<input type="checkbox" class="wide" id="o-${k}" data-k="${k}">`);
+  const t = config.tasks.find(t => t.id === selected), can = new Set(t.can), opts = optsOf(selected);
   let h = "";
-  if (can.has("video")) h += row("video", "Video", info.video, `<select class="wide" id="o-video" data-k="video">` +
-      `<option value="">newest file</option>` + config.videos.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") + `</select>`);
-  if (can.has("magenta")) h += check("magenta", "Magenta");
   if (can.has("settings")) h += paramsOf(selected).map(paramRow).join("");
   const name = `<div class="opt name"><span>${esc(t.label)}</span><button type="button" class="i" data-tip="one" aria-label="About ${esc(t.label)} and its settings">i</button></div>`;
   $("opts").innerHTML = selected === "feed" ? `<p class="hint">No effect is chosen.</p>` : name + (h || `<p class="hint">This one has no settings.</p>`);
-  $("defaults").hidden = !h;
+  $("defaults").hidden = !h; $("sets").textContent = "";
+  for (const [name, values] of Object.entries(config.sets[selected] || {})) {
+    const b = document.createElement("button"); b.className = "act"; b.textContent = name; $("sets").append(b);
+    b.onclick = () => { saved[selected] = {...values}; save(); renderOpts(); optsChanged(); };
+  }
   for (const b of $("opts").querySelectorAll("[data-key]")) b.onclick = () => {
     if (b.getAttribute("aria-checked") === "true") return;
     const key = b.dataset.key;
@@ -411,9 +417,9 @@ function renderOpts() {
   }
 }
 
-// When changes to what is running are applied. Always starts as "hold".
+// When changes to what is running are applied. Always starts as "live".
 //   hold: on Start.   preview: at once in the second picture here (another effect too), on Start for real.   live: at once.
-let mode = "hold", busy = false, previewOn = null;
+let mode = "live", busy = false, previewOn = null;
 let outdated = false;                                        // the running effect is older than its script: Start restarts it once
 const pending = {opts: false, look: false, kar: false};      // changed here, not applied yet
 const queue = {};                                            // sent as soon as the Pi is done with what it is doing
@@ -539,10 +545,12 @@ function renderKar() {
   $("karstart").onclick = sendKar;
 }
 let stepFps = {};
+const AGAIN = {singer: "Sing from the start", "video-trail": "Play from the start"};
 const fpsText = v => v == null ? "" : ` · ${Math.round(v)} fps`;
 function renderStates() {   // shown on the closed boxes too
   $("kar-state").textContent = (kar.on ? "on" : pending.kar ? "off" : "") + (pending.kar ? " · waits for Start" : fpsText(stepFps.karaoke));
   $("look-state").textContent = (look !== "off" || pending.look ? look : "") + (pending.look ? " · waits for Start" : fpsText(stepFps.vhs));
+  $("again").hidden = !AGAIN[selected] || !running.includes(selected); $("again").textContent = "↻ " + (AGAIN[selected] || "");
   $("opts-state").textContent = pending.opts ? "changed · waits for Start" : "";
   // The lamps show what is really on. Projector "ready" = the switch is on, but there is nothing to show yet.
   for (const [id, state, lit] of [["camera", "cam-state", running.includes("feed")], ["projector", "proj-state", projectorOn]]) {
@@ -554,7 +562,7 @@ function renderStates() {   // shown on the closed boxes too
   const now = effectNow(), name = esc(task(selected).label);
   $("mode-hint").innerHTML = (mode === "preview" && blocked() ?
       `${name} can't be previewed while ${esc(task(now).label)} runs: both need the Hailo, with different models. ` : "") +
-    (needsRestart(selected) ? `${name} ${outdated && task(selected).person && task(now).person ? "has been updated and needs one restart" : "needs a restart"}: the projector holds the last picture for some seconds when you press Start.` : "");
+    (needsRestart(selected) ? `${name} ${outdated && (selected === now || task(selected).person && task(now).person) ? "has been updated and needs one restart" : "needs a restart"}: the projector holds the last picture for some seconds when you press Start.` : "");
   renderNote();
 }
 // The drop-down boxes start closed; the browser remembers which ones are open.
@@ -563,6 +571,42 @@ for (const b of document.querySelectorAll("details.box")) {
   b.open = !!boxes[b.id];
   b.addEventListener("toggle", () => { boxes[b.id] = b.open; localStorage.setItem("vis-boxes", JSON.stringify(boxes)); hideTip(); });
 }
+
+// Video trail with "Sound from: This computer": this page plays the sound of the video. The effect says when the video started by
+// the Pi's clock; how far this computer's clock is off is measured. Small differences are caught up by playing a little faster or slower.
+const va = new Audio(); let vaWish = false, vaBusy = false, vaText = "", vaClock = null;
+addEventListener("pointerdown", () => vaWish && va.src && va.paused && va.play().catch(() => {}));
+async function videoSoundStep() {
+  const a = Date.now(), {sound, time} = await (await fetch("/api/video-sound", {cache: "no-store"})).json(), b = Date.now();
+  if (!vaClock || b - a <= vaClock.trip || b - vaClock.at > 30000) vaClock = {trip: b - a, at: b, shift: time - (a + b) / 2};
+  if (!vaWish || !sound) { va.pause(); return ""; }
+  const url = new URL("/karaoke/video/" + encodeURIComponent(sound.video), location).href;
+  if (va.src !== url) va.src = url;
+  if (va.error) { va.removeAttribute("src"); return "No sound here: this browser can't play the sound of this video."; }
+  const should = () => (Date.now() + vaClock.shift - sound.start - sound.delay) / 1000;      // where the sound must be now
+  if (should() < 0 || should() > va.duration) { va.pause(); return "Waiting for the video to start…"; }
+  const wrong = va.currentTime - should();
+  if (va.paused || Math.abs(wrong) > .4) { va.currentTime = should(); va.playbackRate = 1; }
+  else va.playbackRate = Math.abs(wrong) < .03 ? 1 : 1 - Math.max(-.05, Math.min(.05, wrong / 2));
+  if (va.paused) try { await va.play(); } catch (e) { return e.name === "NotAllowedError" ? "Click anywhere on this page to hear it." : "Loading the sound…"; }
+  if (!vaWish) va.pause();
+  return "Playing on this computer";
+}
+setInterval(async () => {
+  vaWish = running.includes("video-trail") && optsOf("video-trail").output === "pc";
+  if (!vaWish) va.pause();
+  if (vaBusy || (!vaWish && !vaText)) return;
+  vaBusy = true;
+  try { vaText = vaWish ? await videoSoundStep() : ""; } catch { vaText = "No sound here: the Pi doesn't answer."; } finally { vaBusy = false; }
+  if (selected === "video-trail") $("heard").textContent = vaText; else if (selected !== "singer") $("heard").textContent = "";
+}, 500);
+
+// Singer with "Sound from: This computer": this page plays the song, in step with the projector
+let heard = null, heardText = "";
+setInterval(async () => {
+  const on = running.includes("singer") && optsOf("singer").output === "pc"; if (!on && !heard) return;
+  heard ??= import("/karaoke/singer-sound.js"); heardText = await (await heard).play(on).catch(() => ""); if (selected !== "video-trail") $("heard").textContent = selected === "singer" ? heardText : "";
+}, 500);
 
 function syncKar(s) {   // show whether it is really on, unless a change is on its way
   $("o-kar-on").disabled = !!s.busy;
@@ -584,10 +628,8 @@ function groupTip(group) {   // everything in this group in short, and what its 
 }
 function taskTip(id) {   // the chosen effect: what it does, then every setting in detail
   const t = config.tasks.find(t => t.id === id), can = new Set(t.can), items = [];
-  if (can.has("video")) items.push(["Video", config.info.video, ""]);
-  if (can.has("magenta")) items.push(["Magenta", config.info.magenta, ""]);
   if (can.has("settings")) for (const p of paramsOf(id))
-    items.push([p.label, p.info, `Default ${p.keys?.[p.default] ?? p.default}` + (p.rec ? ` · recommended ${p.rec}` : "")]);
+    items.push([p.label, p.info, `Default ${p.keys?.[p.default] ?? p.texts?.[p.default] ?? p.default}` + (p.rec ? ` · recommended ${p.rec}` : "")]);
   return `<p><b>${esc(t.label)}.</b> ${esc(t.info)}</p>` + (items.length ? `<dl>` + items.map(([name, text, limits]) =>
     `<div><dt>${esc(name)}</dt><dd>${esc(text)}${limits ? `<small>${esc(limits)}</small>` : ""}</dd></div>`).join("") + `</dl>` :
     `<small>It has no settings of its own.</small>`);
@@ -707,7 +749,7 @@ async function poll() {
       (karaokeOn ? " · karaoke" : "") + (lookOn ? " · VHS look " + esc(s.look) : "") + (projectorOn ? " · on projector" : "") : "nothing running";
     $("busy").textContent = s.busy ? s.busy + "…" : "";
     for (const b of document.querySelectorAll("button.act")) b.disabled = !!s.busy;
-    $("stopall").disabled = !!s.busy || !(running.some(t => t !== "feed") || s.preview || karaokeOn || lookOn);
+    $("stopall").disabled = !!s.busy || !(running.some(t => t !== "feed") || s.preview || karaokeOn || lookOn || selected !== "feed");
     $("stop").disabled = !!s.busy || !running.some(t => t !== "feed");
     $("camera").disabled = !!s.busy;
     if (!busy && Date.now() - camChanged > 3000) $("camera").checked = running.includes("feed");
@@ -734,9 +776,15 @@ function startLive() {
   setNote("busy", `Changing to ${task(selected).label}…`);
   whenFree("opts", () => { if (changesInPlace(selected)) startNow(); else setNote("idle"); });
 }
-$("defaults").onclick = () => { const {area} = optsOf(selected); saved[selected] = area ? {area} : {}; save(); renderOpts(); optsChanged(); };
+$("again").onclick = () => selected === "singer" ? api("/karaoke/api/show", {do: "play"}) : applying("Starting the video again…", () => api("/api/again", {}));
+$("defaults").onclick = () => { const {area, style} = optsOf(selected); saved[selected] = {...(area && {area}), ...(style && {style})}; save(); renderOpts(); optsChanged(); };
 $("stop").onclick = () => change("Stopping…", "/api/stop", {what: "effects"});
-$("stopall").onclick = () => change("Stopping…", "/api/stop", {what: "all"});      // everything on top of the camera; the camera stays on
+$("stopall").onclick = () => {           // everything on top of the camera, and no effect is chosen any more; the camera stays on
+  selected = "feed"; picked = true; pending.opts = false;
+  for (const what in queue) delete queue[what];              // also what was still waiting for its turn
+  renderTasks(); renderOpts();
+  change("Stopping…", "/api/stop", {what: "all"});
+};
 let camChanged = 0;                      // every effect needs the camera, so switching it off stops everything
 $("camera").onchange = e => {
   const on = e.target.checked, now = effectNow();

@@ -7,13 +7,19 @@ then add it here.
 """
 
 import re
+import sys
 from pathlib import Path
 
 V = Path("/home/norb0rg/vision")
 MOSH = V / "fx/ntsc_mosh_seg.py"
+TRAIL = V / "fx/snapshot_trail.py"
+VIDEO = V / "fx/video_trail.py"
 SWAP = V / "fx/body_swap.py"
 BLOCKED = V / "fx/blocked.py"
 KARAOKE = V / "karaoke/karaoke.py"
+SINGER = Path.home() / "karaoke/stream.py"
+sys.path.insert(0, str(SINGER.parent))
+import stream as singer                  # noqa: E402 - for its songs, voices and videos
 
 
 def p(key, label, source, low, high, step, slide, info, areas=None, choices=None, keys=None):
@@ -22,7 +28,7 @@ def p(key, label, source, low, high, step, slide, info, areas=None, choices=None
             "choices": choices or (list(keys) if keys else None), "keys": keys}
 
 
-# areas = the areas of the mosh (AREA in ntsc_mosh_seg.py) in which the setting does something; it is only shown and
+# areas = the areas of the mosh (AREA in ntsc_mosh_seg.py), or the styles of the trail, in which the setting does something; it is only shown and
 # sent for those. None = always. keys = {value: text}: shown as keys side by side instead of a list.
 # low/high = refused outside these (vis itself can go there); slide = the slider's (lowest, highest, step), which
 # is the recommended range; the text next to the slider is made from it, so the two always match.
@@ -71,29 +77,84 @@ MOSH_PARAMS = [
       "How soft the edge of the cut-out is, in pixels. Must be an odd number. 1 = hard edge."),
 ]
 
+TRAIL_PARAMS = [
+    p("style", "Style", TRAIL, None, None, None, None,
+      "Copies: frozen cut-outs of the person. Lines: only a thin outline, which drifts outwards like a ring in water. Liquid: "
+      "the person's colours stream out of them and swirl away. Echo: a soft echo like the Echo effect, but only of people.",
+      keys={"copies": "Copies", "lines": "Lines", "liquid": "Liquid", "echo": "Echo"}),
+    p("color", "Colour", TRAIL, None, None, None, None,
+      "RGB: copies in red, green and blue in turn, mixing where they overlap; in Liquid the colour goes round the rainbow. "
+      "Magenta: shades from violet to pink. Real: the person as they are.", ("copies", "liquid"),
+      keys={"rgb": "RGB", "magenta": "Magenta", "real": "Real"}),
+    p("line_color", "Colour", TRAIL, None, None, None, None, "The colour of the lines. RGB: red, green and blue in turn.",
+      ("lines",), keys={"white": "White", "rgb": "RGB", "magenta": "Magenta"}),
+    p("echo_color", "Colour", TRAIL, None, None, None, None,
+      "Real: like the Echo effect. With RGB or Magenta the echo changes colour slowly and the person stays clear.",
+      ("echo",), keys={"real": "Real", "rgb": "RGB", "magenta": "Magenta"}),
+    p("every", "New copy every (s)", TRAIL, 0.05, 60, 0.05, (0.1, 3, 0.05),
+      "Seconds between two copies. At most 40 show at a time, so with a long Lasts they come less often.", ("copies",)),
+    p("line_every", "New line every (s)", TRAIL, 0.05, 60, 0.05, (0.2, 3, 0.1),
+      "Seconds between two lines. Lower is busier. At most 40 show at a time.", ("lines",)),
+    p("life", "Lasts (s)", TRAIL, 0.2, 60, 0.5, (0.5, 20, 0.5), "Seconds until the trail is completely gone.",
+      ("copies", "lines", "liquid")),
+    p("length", "Lasts (s)", TRAIL, 0.1, 60, 0.1, (0.3, 8, 0.1),
+      "Seconds until the echo is gone. The Echo effect has half a second.", ("echo",)),
+    p("opacity", "Opacity (%)", TRAIL, 0, 100, 5, (10, 100, 5), "How solid the trail is. Lower is more see-through."),
+    p("fade", "Fading (%)", TRAIL, 0, 100, 5, (0, 100, 5),
+      "Which part of its time a copy or line spends fading. 0 = it stays solid and vanishes at once, 100 = it fades from the start.",
+      ("copies", "lines")),
+    p("tint", "Colour strength (%)", TRAIL, 0, 100, 5, (10, 100, 5),
+      "Only used with RGB and Magenta. Low keeps more of the person visible, 100 = flat colour.", ("copies", "liquid", "echo")),
+    p("flow", "Movement (%)", TRAIL, 0, 200, 5, (0, 150, 5),
+      "How fast the lines drift outwards, or the liquid streams away. 0 = it stays where it is.", ("lines", "liquid")),
+]
+
+
+def video_choices():
+    files = sorted((f for f in (Path.home() / "Videos").iterdir() if f.is_file() and not f.name.startswith(".")),
+                   key=lambda f: f.stat().st_mtime, reverse=True)
+    return {"VIDEO": {"newest": "Newest file", **{f.name: f.name for f in files}}}
+
+
+# The same trail as Trail, over a video. The style stays first: it decides which of the others are shown.
+VIDEO_PARAMS = [
+    {**TRAIL_PARAMS[0], "source": VIDEO},
+    p("video", "Video", VIDEO, None, None, None, None,
+      "The video behind the person, from ~/Videos, in a loop. The first time a video is used a small copy is made, and it can run slowly until it starts again.",
+      choices=video_choices),
+    p("sound", "Video sound", VIDEO, None, None, None, None,
+      "The sound of the video. With the karaoke on it is turned off, because that has a click track.",
+      keys={"on": "On", "off": "Off"}),
+    p("output", "Sound from", VIDEO, None, None, None, None,
+      "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open.",
+      keys={"pi": "Pi", "pc": "This computer"}),
+    p("delay", "Sound delay (ms)", VIDEO, 0, 2000, 10, (0, 1000, 10),
+      "How long the sound waits for the picture on the projector. Higher if the picture comes after the sound, lower if it comes before."),
+    *({**q, "source": VIDEO} for q in TRAIL_PARAMS[1:]),
+]
+
 SWAP_PARAMS = [
-    p("show", "Outline shows", SWAP, None, None, None, None,
-      "What shows inside the person's outline. Only person: the person now, with themself from a moment ago lagging "
-      "behind, cut off at the edges. Also wall: the outline can fill with whatever is beside the person too.",
-      keys={"person": "Only person", "all": "Also wall"}),
-    p("where", "Strips", SWAP, None, None, None, None,
-      "Where the upright strips can be seen. Inside person: cut off at the outline, so the shape of the person stays "
-      "clear. Spill outside: pieces of the person also show up in the air beside them.",
-      keys={"inside": "Inside person", "outside": "Spill outside"}),
-    p("boxes", "Number of strips", SWAP, 0, 40, 1, (0, 12, 1),
-      "How many upright strips at most. They show another part of the body or the person a few seconds ago, and with "
-      "Also wall something from beside the person. 0 = none."),
-    p("box_size", "Strip width (%)", SWAP, 1, 150, 1, (3, 50, 1),
-      "How wide the strips are, in percent of the person's width; they vary around this. Low gives thin vertical lines."),
-    p("pace", "Change every (s)", SWAP, 0.1, 30, 0.1, (0.2, 3, 0.1),
-      "Seconds before something else shows, on average. Low is nervous flicker, high holds each picture longer."),
+    p("where", "Cut-outs", SWAP, None, None, None, None,
+      "The cut-outs have the shape of the person and are filled with the room beside them. Can leave: they also slide out "
+      "into the air beside the person. Inside person: cut off at the outline.",
+      keys={"outside": "Can leave", "inside": "Inside person"}),
+    p("shortest", "Shortest (s)", SWAP, 0.1, 60, 0.1, (0.2, 10, 0.1),
+      "Each thing that happens plays for at least this many seconds. How long is drawn anew each time, between Shortest and Longest."),
+    p("longest", "Longest (s)", SWAP, 0.1, 60, 0.1, (0.5, 20, 0.5),
+      "Each thing that happens plays for at most this many seconds. Far from Shortest makes it less predictable."),
     p("normal", "Normal (%)", SWAP, 0, 100, 5, (0, 80, 5),
-      "How often the outline goes back to the real person, in percent of the changes. The strips go on meanwhile."),
+      "How often the person is just themself for a moment, in percent of the changes."),
+    p("glide", "Glide (%)", SWAP, 0, 100, 5, (0, 100, 5),
+      "How many of the changes glide, unevenly and with a jerk now and then. The others jump from place to place."),
     p("shift", "Reach (%)", SWAP, 0, 500, 5, (20, 200, 10),
-      "How far to the side things are moved. With Only person: how far apart the earlier ones are. With Also wall: low "
-      "shows half of the person, high more of the wall."),
-    p("back", "Back in time (s)", SWAP, 0, 10, 0.5, (0.5, 8, 0.5),
-      "How many seconds the person lags behind at most."),
+      "How far to the side things move. Low keeps most of the person visible, high brings in more of the room."),
+    p("back", "Back in time (s)", SWAP, 0, 10, 0.5, (0, 8, 0.5),
+      "Now and then the person from a moment ago slides into the outline; this is how many seconds ago at most. 0 = never."),
+    p("layers", "Break-ups (max)", SWAP, 0, 20, 1, (0, 8, 1),
+      "How many upright sections of the person go their own way at the same time: moved aside, filled with the room, from a "
+      "moment ago, or repeating the part next to them. Always inside the outline. 0 = none."),
+    p("layer_size", "Break-up width (%)", SWAP, 2, 100, 1, (10, 60, 5),
+      "How wide the sections are, in percent of the person's width. They vary around this."),
 ]
 
 BLOCKED_PARAMS = [
@@ -125,7 +186,30 @@ BLOCKED_PARAMS = [
       "but it can then also take a piece of the person for an object and leave a hole there."),
 ]
 
-SETTINGS = {"mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
+# More sets of settings, each a button beside "Reset to defaults". What is left out gets its default.
+SETS = {"body-swap": {"My default": {"where": "inside", "normal": "50", "glide": "0", "shift": "30", "layers": "1", "layer_size": "55", "back": "3"}}}
+
+SINGER_PARAMS = [
+    p("song", "Song", SINGER, None, None, None, None, "What Chimera sings. Another song starts from the beginning.", choices=singer.choices),
+    p("view", "Singer", SINGER, None, None, None, None, "What you see of Chimera: the head or the whole body in 3D, or the head from the side.",
+      keys={"head": "3D head", "body": "3D body", "flat": "Side view"}),
+    p("voice", "Voice", SINGER, None, None, None, None, "The throat that sings. Another voice starts the song again.",
+      keys={"male": "Man", "female": "Woman", "child": "Child"}),
+    p("ring", "Ring", SINGER, None, None, None, None, "The singer's ring: a narrowed throat gives a piercing, operatic tone. Changing it starts the song again.",
+      keys={"off": "Off", "on": "On"}),
+    p("back", "Background", SINGER, None, None, None, None, "The looped video behind it, from ~/Videos.", choices=singer.choices),
+    p("output", "Sound from", SINGER, None, None, None, None,
+      "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open.",
+      keys={"pi": "Pi", "pc": "This computer"}),
+    p("singer", "Singer volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud Chimera sings."),
+    p("music", "Backing track", SINGER, None, None, None, None, "The music of the song with it.", keys={"on": "On", "off": "Off"}),
+    p("music_level", "Backing volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud the backing track is."),
+    p("delay", "Sound delay (ms)", SINGER, 0, 2000, 10, (0, 1000, 10),
+      "How long the sound waits for the picture on the projector. Higher if the mouth comes after the sound, lower if it comes before. "
+      "A Bluetooth speaker adds its own delay, so it needs a lower value."),
+]
+
+SETTINGS = {"singer": SINGER_PARAMS, "trail": TRAIL_PARAMS, "video-trail": VIDEO_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
 
 KARAOKE_PARAMS = [
     p("tempo", "Tempo (bpm)", KARAOKE, 30, 300, 1, (100, 180, 1),
@@ -139,19 +223,21 @@ KARAOKE_PARAMS = [
 # What each task does: in the overview (i), and above the settings in the (i) beside the effect name in Effect settings.
 TASK_INFO = {
     "feed": "The plain camera picture, without any effect.",
-    "trail": "Leaves a trail of frozen copies of the person behind them. The copies are tinted red, green and blue in "
-             "turn, mix where they overlap, and fade out after a few seconds.",
-    "video-trail": "Cuts the person out of the camera picture and puts them on top of a video, with a fading trail of "
-                   "copies behind them.",
+    "trail": "The person leaves a trail behind that fades out: frozen copies, thin outlines, swirling liquid colour, or a soft echo.",
+    "video-trail": "Cuts the person out of the camera picture and puts them on top of a video, with the same trail as Trail: "
+                   "copies, lines, liquid or echo.",
     "mosh-person": "Datamoshing around the person, in one of three areas: the person with a short trail, only the inside "
                    "of the person, or the background where they have been. What moves smears and breaks into blocks.",
     "blocked": "Blurs people out to a pale or red shape, like the block in Black Mirror's White Christmas. Only the person: "
                "what they hold in front of them, such as a guitar, a microphone or a bag, normally stays visible.",
-    "body-swap": "Inside the person's outline they lag behind themself, shift and repeat, with upright strips that swap "
-                 "pieces on top. It can also fill with the wall beside them. Two people can end up in each other's outline.",
+    "body-swap": "Cut-outs in the shape of the person slide sideways over them, filled with the room beside them, and the "
+                 "person repeats or slides out of their own outline. Upright sections of the body break loose. Two people can end up in each other's outline.",
+    "singer": "Chimera, a simulated throat, sings a song: the lyrics scroll in the middle and its head sings in the corner, over a video. "
+              "The sound comes from the Pi. A preview is silent.",
     "mosh": "Datamoshing on the whole picture. Everything that moves smears, and the picture resets every 20 seconds.",
     "echo": "Everything that moves leaves a soft, see-through echo behind it. Still things stay sharp.",
     "personface": "Draws boxes around people and faces.",
+    "track": "Draws a box around each person with a number that stays with them, and a line where they walked.",
     "pose": "Draws a 17-point skeleton on each person.",
     "detect": "Draws labelled boxes around people and things: 80 types, such as chair, cup, laptop or dog.",
     "seg": "Draws the outlines of people and things (YOLOv5 model).",
@@ -163,10 +249,12 @@ TASK_INFO = {
 
 # What the options are about, in one line, for the overview (i). Tasks without options are left out.
 OPTIONS_BRIEF = {
-    "video-trail": "which video plays, and whether the copies are magenta or in real colours.",
+    "singer": "song, voice, what you see of the singer, the video behind it, and how loud it all is.",
+    "trail": "which of the four styles, its colour, how often, how long, how see-through, and how it fades.",
+    "video-trail": "which video plays, its sound, and everything Trail has.",
     "blocked": "white or red, TV noise on or off, and how blurred it is.",
-    "body-swap": "only the person or also the wall, how many strips and how wide, how often it changes, and how far "
-                 "it looks to the side and back in time.",
+    "body-swap": "whether the cut-outs can leave the person, how long each thing plays, how much glides or jumps, how many sections break loose, and how far "
+                 "it reaches to the side and back in time.",
     "mosh-person": "which area is moshed, how blocky and smeared it gets, how often it resets, and how long the trail stays and how it ends.",
 }
 
@@ -174,8 +262,6 @@ OPTIONS_BRIEF = {
 OPTION_INFO = {
     "look": "Old VHS tape look on top of whatever is running, lyrics included. default = normal, heavy = strong. "
             "Changes right away, without restarting the effect. Adds a little delay.",
-    "video": "The video behind the person, from ~/Videos. “Newest file” is the one added last.",
-    "magenta": "Colours each copy in a random violet-to-pink shade. Off = real colours.",
     "karaoke": "Lyrics and score of Bortom allt on top of whatever is running, with a click track. "
                "Switches right away, without restarting the effect. The song starts from the beginning each time.",
 }
@@ -185,22 +271,29 @@ def default_of(param):
     """The setting's value in its script, as text ('' if it can't be found)."""
     name = param["key"].upper()
     text = param["source"].read_text()
-    m = (re.search(rf'^    {name}="?([\w.]+)"?,', text, re.M)          # DEFAULTS in body_swap.py
+    m = (re.search(rf'^    {name}="([^"]*)",', text, re.M) or re.search(rf'^    {name}="?([\w.]+)"?,', text, re.M)          # DEFAULTS in body_swap.py
          or re.search(rf'^{name} = float\(os\.environ\.get\("\w+"\) or ([\d.]+)\)', text, re.M)
          or re.search(rf'^{name} = "?([\w.]+)"?', text, re.M))
     return re.sub(r"\.0$", "", m.group(1)) if m else ""
 
 
 def for_page(param):
-    return {**{k: v for k, v in param.items() if k != "source"}, "default": default_of(param)}
+    texts = allowed(param) if callable(param["choices"]) else None       # value -> what it is called
+    return {**{k: v for k, v in param.items() if k != "source"}, "default": default_of(param),
+            **({"choices": list(texts), "texts": texts} if texts else {})}
+
+
+def allowed(param):
+    """The choices of a setting; some are looked up anew each time (songs, videos)."""
+    return param["choices"]()[param["key"].upper()] if callable(param["choices"]) else param["choices"]
 
 
 def check(param, value):
     """Text from the page -> a safe value for vis. Raises ValueError with a message for the user."""
     label = param["label"]
     if param["choices"]:
-        if value not in param["choices"]:
-            raise ValueError(f"{label} must be one of: {', '.join(param['choices'])}")
+        if value not in allowed(param):
+            raise ValueError(f"{label} must be one of: {', '.join(allowed(param))}")
         return value
     if not re.fullmatch(r"\d+(\.\d+)?", value):
         raise ValueError(f"{label} must be a number")

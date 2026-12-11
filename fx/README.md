@@ -44,7 +44,7 @@ must be running.
 ~/vision/.venv/bin/python ~/vision/fx/ntsc_mosh_seg.py person       # only the person is datamoshed
 ~/vision/.venv/bin/python ~/vision/fx/ntsc_mosh_seg.py background   # person stays clear, only where they were is moshed (fades over BG_TRAIL = 10 s)
 #   → http://192.168.1.18:8889/aw-person   (~20 fps)
-~/vision/.venv/bin/python ~/vision/fx/snapshot_trail.py             # outlined person + a frozen copy every second
+~/vision/.venv/bin/python ~/vision/fx/snapshot_trail.py             # the person with a trail (style=copies|lines|liquid|echo)
 #   → http://192.168.1.18:8889/aw-person      (~21 fps)
 ```
 
@@ -52,25 +52,12 @@ must be running.
   thrown away except one every `CYCLE` seconds; `REPEAT` applies each movement frame several times for a longer smear; at a reset the moshed picture dissolves into the
   clean one over `RESET_FADE` seconds) and mixes the moshed and clean pictures using the person's outline. In person mode, `TRAIL` keeps the mosh
   visible where the person has just been. `QUALITY=3`, `CORRUPT=0`.
-- **snapshot_trail.py:** every `INTERVAL` (0.3 s) a cut-out of the person is frozen in its real colours
-  (`SNAP_OPACITY` 0.75), stays solid for the first half of `LIFETIME` (6 s, `HOLD` 0.5) and then fades out. The live
-  person can get a subtle outline and glow in `HIGHLIGHT` colour (`SHOW_OUTLINE`, off since 2026-12-08). Works for several people at once.
-- **Coloured copies (2026-12-08):** in `snapshot_trail.py`, every copy (`TINT_EVERY = 1`) gets its own random
-  magenta-family shade (`TINT_HUES` 135–170: violet → magenta → pink; 0–180 = all colours; `TINT_SATURATION`)
-  at `TINT_AMOUNT` 0.6. A copy every 0.3 s (`INTERVAL`), each staying 6 s (`LIFETIME`, solid for the first 3 s = `HOLD` 0.5), ~20 on screen, 75 % solid (`SNAP_OPACITY`).
-  `TINT_EVERY = 0` = real colours.
-- **Colour mixing (2026-12-08, on again):** with `LIGHT = True` each copy is the person tinted red, green or blue in
-  turn (`LIGHT_COLORS`) at `TINT_AMOUNT` 0.6. Where copies overlap, per colour channel the brighter one wins, so
-  red + blue = magenta, red + green = yellow, green + blue = cyan, with the person still visible.
-  `NO_WHITE` (on): where all three overlap, the faintest (oldest) colour's tint is taken back out, so it never
-  turns white.
-  `LIGHT = False` = every copy in a random shade from `TINT_HUES`, laid over each other without mixing.
-- **Video trail (2026-12-08, `video_trail.py`, task `video-trail`):** the live person, cut out tight (`GROW` 0,
-  `FEATHER` 3), at original size (`PERSON_SCALE` 1.0; below 1 shrinks it, centred), on top of a video, leaving a trail of copies (every 0.3 s,
-  6 s, 75 % solid). Copies in real colours; `vis start video-trail magenta` gives each copy a random magenta shade.
-  The video is the newest file in ~/Videos or `VIDEO_FILE=/path`; it loops and its sound plays (not when started together with karaoke, or with `VIDEO_SOUND=off`).
-  `fxlib.VideoLoop` decodes it (scaled/cropped to the camera size 704×474). Split off from `snapshot_trail.py`, which
-  is camera-only again.
+- **snapshot_trail.py:** the person leaves a trail behind, in one of four styles; see "Trail" below.
+- **Video trail (`video_trail.py`, task `video-trail`; rebuilt 2026-12-11):** the live person, cut out, on top of a looped video, with the
+  same trail as Trail and all its settings (it runs `snapshot_trail.py` with the video as the room). Own settings: `video=<file in ~/Videos>`
+  (default `newest`), `sound=on|off`, `delay=400` (ms the sound waits for the picture). The sound is off in a preview and under the karaoke.
+  Everything behind the person is replaced, also what they hold. `fxlib.VideoLoop` plays the video at the camera size (704×474), from a
+  small copy in `cache/videos` (`fxlib.small_copy`). The copy is made the first time a video is used; until then the heavy original plays.
 - **fxlib.py:** the shared parts: person outline, region blending (`mask_roi`, `blend`: OpenCV, only around the
   person), ntsc-rs as a per-frame filter (used by `vhs.py`), stream output, and the camera → Hailo → effect loop. The Hailo helpers come from `../panasonic/aw_seg8_stream.py`, so its thresholds apply here too.
 
@@ -94,8 +81,8 @@ vis preview off
 | a Hailo script or person effect | one with another Hailo model | Not possible: only one program can open the Hailo. |
 
 Measured 2026-12-10 with echo on the projector: echo stays at 30 fps in every case. Beside it: pose 30 fps (CPU 57%),
-mosh-person 15 fps (93%), trail 8-10 fps (81-84%). A preview inside mosh-person took it from 15 to 10-12 fps. Trail is
-slow by itself: 60-120 ms per frame, against about 33 ms for mosh-person.
+mosh-person 15 fps (93%), trail 8-10 fps (81-84%). A preview inside mosh-person took it from 15 to 10-12 fps. Trail was
+slow by itself then: 60-120 ms per frame, against about 33 ms for mosh-person; since 2026-12-11 it is 10-30 ms.
 
 ## Changing effect without a restart
 
@@ -105,23 +92,53 @@ program changes from one into another in about 0.2 s; the projector, karaoke and
 is a restart. A new person effect: a script with `DEFAULTS`, `parse_settings` and `make_effect` like `body_swap.py`, added
 to `PERSON_EFFECTS` and `person_effect` in `fxlib.py`, to `vis` (`T`, `ORDER`, `person`) and to the dashboard.
 
+## Trail
+
+`snapshot_trail.py`, four styles since 2026-12-11 (`vis set style=lines`):
+
+- `copies`: a frozen cut-out of the person every `every` seconds. With `color=rgb` they are red, green and blue in turn and mix
+  like light where they overlap: red + blue = magenta, red + green = yellow, green + blue = cyan. Where all three overlap, the
+  oldest one's colour is left out, so it never turns white. (Before, all solid copies counted as equally old and blue was
+  always the one left out, so nearly every overlap was yellow.)
+- `lines`: only a thin outline, which drifts outwards like a ring in water.
+- `liquid`: feedback. Every frame the trail is pushed along by a slow current, sharpened a little and faded, and the person is put
+  on it again. `SHARPEN` makes the ripples; from about 0.3 it turns into noise.
+- `echo`: like the Echo effect, but only of people, so the room stays sharp, and of any length.
+
+| Setting | Default | Styles | What it does |
+|---|---|---|---|
+| `color` | rgb | copies, liquid | `rgb`, `magenta` or `real` |
+| `line_color` | white | lines | `white`, `rgb` or `magenta` |
+| `echo_color` | real | echo | `real`, `rgb` or `magenta` |
+| `every`, `line_every` | 0.3, 0.8 | copies, lines | Seconds between two; at most 40 at a time (`MOST`) |
+| `life` | 6 | copies, lines, liquid | Seconds until it is gone |
+| `length` | 1 | echo | The same |
+| `opacity` | 75 | all | How solid it is, % |
+| `fade` | 50 | copies, lines | Part of its life spent fading, % |
+| `tint` | 60 | copies, liquid, echo | How strong the colour is, %; not with `real` |
+| `flow` | 50 | lines, liquid | How fast it moves away, %; 0 = not |
+
+Time per frame on the test clip: copies and lines 11 ms (copies were 61 ms), echo 16 ms, liquid 29 ms.
+
 ## Body swap
 
-`body_swap.py`: inside the person's outline they lag behind themself, shift to the side and repeat, cut off at the outline
-they have now; never anything but the person. With `show=all` (the first version) the outline is a window that can also
-fill with the wall beside them. Upright strips on top swap pieces of the body. With two people each can
-show in the other's outline (not tried with real people yet). About 5 ms per frame, 25 fps.
+`body_swap.py`: cut-outs in the shape of the person slide sideways over them, filled with the room beside them. The person
+also slides out of their own outline, repeats in stacked copies, or is followed by themself from a moment ago. Rebuilt on
+2026-12-10 from the clip the idea came from. Upright sections of the person also break loose, inside the
+outline: moved aside, filled with the room, from a moment ago, or repeating the part next to them. Movements are uneven on purpose (class
+`Motion`): changing speed, a little sway, some up and down, and short glitch jerks. With two people one can slide into the other's outline
+(not tried with real people yet).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `show` | person | Inside the outline: `person` = only ever the person, `all` = also the wall |
-| `where` | inside | The strips: `inside` = cut off at the outline, `outside` = also beside the person |
-| `boxes` | 4 | How many strips at most; 0 = none |
-| `box_size` | 15 | Width of the strips, % of the person's width |
-| `pace` | 0.8 | Average seconds before something else shows |
-| `normal` | 25 | % of the changes that go back to the normal person |
+| `where` | outside | `outside` = the cut-outs can slide off the person, `inside` = cut off at the outline |
+| `shortest`, `longest` | 1.5, 5 | Each thing plays this many seconds, drawn anew each time; never the same one twice in a row |
+| `normal` | 30 | % of the changes that go back to the normal person |
+| `glide` | 70 | % of the changes that glide; the others jump from place to place, each in its own rhythm |
 | `shift` | 100 | How far to the side things move, % |
-| `back` | 3 | How many seconds back the past goes at most (up to 10) |
+| `back` | 3 | How many seconds back the past goes at most (up to 10); 0 = never |
+| `layers` | 3 | How many upright sections break loose at most; 0 = none |
+| `layer_size` | 25 | Width of the sections, % of the person's width; they vary around this |
 
 ## Blocked
 
@@ -138,18 +155,18 @@ held things for half a second was tried and dropped the same day: it looked lagg
 | `color` | white | `white` or `red` |
 | `noise` | off | `on` = TV noise inside the person |
 | `noise_level` | 50 | % of the shape that is noise |
-| `blur` | 18 | Softness in pixels |
+| `blur` | 10 | Softness in pixels |
 | `pixels` | 26 | Size of the coarse pixels around the face, which fade into the rest; 0 = none |
-| `pixel_strength` | 50 | How clearly the face pixels show, %; lower = more see-through |
-| `detail` | 80 | How strong the light and dark inside are, %; 0 = flat |
-| `brightness` | 100 | How light the whole shape and its glow are, % |
-| `edge` | 4 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim if `glow` is 0 |
-| `glow` | 40 | How much the edge shines, %; not onto recognised held things; 0 = off |
+| `pixel_strength` | 100 | How clearly the face pixels show, %; lower = more see-through |
+| `detail` | 110 | How strong the light and dark inside are, %; 0 = flat |
+| `brightness` | 70 | How light the whole shape and its glow are, % |
+| `edge` | 2 | Softness of the edge in pixels; 0 = sharp, with a thin dark rim if `glow` is 0 |
+| `glow` | 100 | How much the edge shines, %; not onto recognised held things; 0 = off |
 | `grid` | 50 | Fine grid on the picture behind the person, towards the sides, %; 0 = off |
 | `confidence` | 3 | How sure the model must be of a held thing, %; lower = more stays visible, also by mistake |
 
 The light flickers by itself, at random: quick glitches up to 130%, sometimes none for a long while, and less often a drop to
-40% for 1 to 5 seconds (about four a minute, with no rhythm). Never more than three flashes a second, as faster strobing can be dangerous for people with epilepsy.
+40% for 1 to 4 seconds (about four a minute, with no rhythm). Never more than three flashes a second, as faster strobing can be dangerous for people with epilepsy.
 `FLICKER = False` in `blocked.py` turns it off. `brightness` sets the level it flickers around.
 
 ## Mosh settings

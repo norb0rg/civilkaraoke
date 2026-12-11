@@ -7,16 +7,16 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
 
 **What it does:**
 
-- Pick an effect, set its options (video, magenta, mosh settings), then press Start.
+- Pick an effect, set its options, then press Start.
 - Settings are sliders. A faded value is the default; the recommended range is to the right. The (i) beside a setting
   explains it on hover, the (i) at Effects and at Hailo explain those in short, and the (i) beside the effect name in Effect settings explains the chosen effect with
   all its settings. Options are remembered per effect in the browser; "Reset to defaults" clears them.
-- The settings, their ranges and (i) texts are in `params.py`. The defaults are read from the effect scripts.
+- The settings, their ranges and (i) texts are in `params.py`, and so are extra buttons with a saved set of settings (`SETS`). The defaults are read from the effect scripts.
 - "Karaoke" has its own box and works on everything. In Live, "Show lyrics" switches at once. Tempo, intro
   and lead are used when the song starts; "Restart song" starts it again with the new values.
 - "VHS look" is one setting for everything. In Live it applies at once.
 - The keys Hold, Hold preview and Live decide what happens when something is changed while an effect runs (a slider counts when it is let go):
-  - **Hold** (default): nothing changes until Start is pressed.
+  - **Hold**: nothing changes until Start is pressed.
   - **Hold preview**: pick another effect, or change options, and see it on the page only; Start puts it on the
     projector. It really runs next to the one on the projector, without lyrics or VHS look, and costs CPU. Two effects
     that need different Hailo models can't run together; the page says so. Details: ../fx/README.md, "Preview".
@@ -25,20 +25,26 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
 - Trail, Video trail, Mosh person / background, Body swap and Blocked change into each other without a restart; in Live as soon as
   one is picked, in the hold modes with Start. Other effects always wait for Start.
 - The orange line in the Visuals box only shows when Start would restart the picture on the projector.
-- Start on the effect that already runs applies the waiting changes without restarting it. This works for Mosh person /
+- Start on the effect that already runs applies the waiting changes without restarting it. This works for Trail, Mosh person /
   background, Body swap, Blocked and Video trail, the effects with settings. Start on another effect switches to it.
 - If the effect's files were changed after it started, the page says so and Start restarts it once.
 - Mosh person / background has a toggle for what is moshed, at the top of Effect settings: Person, Inside person or Background.
   It follows Hold, Hold preview and Live like the other options and never restarts the effect. The page shows the options
   that do something in the chosen area. Trail length and trail ending are kept separately for Person and Background.
+  Trail and Video trail work the same way with their Style: Copies, Lines, Liquid or Echo.
+- Video trail is Trail over a video from ~/Videos, with the same settings and the video's sound. "Sound from: This computer" lets the dashboard page itself play it,
+  in step with the projector (the effect writes `run/video.sound`, the page follows it). "Play from the start" is under its settings while it runs.
 - "Projector feed" is a switch: on = also shown full screen on the Pi. It acts at once.
   When something is switched, the projector keeps the last picture until the new one is there (`project` in `vis`: the
   old player window is closed 10 s after the new one opens on top of it).
 - "Camera feed" is a switch. Every effect needs the camera, so switching it off stops everything (it asks first when an
   effect is running). Switching it on shows the camera, with the karaoke and VHS look that are set.
 - Start and Stop in the Visuals box are for the effect. After Stop the projector goes back to the camera.
-  Stop all also takes the karaoke and the VHS look off the plain camera. Neither stops the camera.
-- The Hailo list is hidden until Show is pressed.
+  Stop all also takes the karaoke and the VHS look off the plain camera, and clears the chosen effect (its settings are kept). Neither stops the camera.
+- Singer (Chimera sings, `~/karaoke/stream.py`) is an effect like the others, except that its sound comes from the Pi and its preview is silent. "Sing from the start" is
+  under its settings while it runs. "Sound from: This computer" lets the dashboard page itself play the song, in step
+  with the projector (`~/karaoke/web/singer-sound.js`). Its settings can change live; another song, voice or ring starts the song over.
+- The Effects and Hailo lists have Hide / Show; Effects starts shown, Hailo hidden, and the browser remembers it.
 - A green light = running. Segmentation (v8) also lights up when a person effect uses it.
 - Clicking the chosen effect again un-chooses it; Start then shows only the camera.
 - Above the preview: CPU load with the memory in use, CPU temperature with the fan speed, and Hailo temperature; in the camera box: the frame rates of the camera and of the effect. Every 2 seconds (`monitor.py`). Green =

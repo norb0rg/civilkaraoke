@@ -1,166 +1,137 @@
 #!/usr/bin/env python3
 """
-Video trail: the live person, cut out of the camera picture, on top of a video, leaving a trail of
-frozen copies of themselves that fade out. Copies are in real colours; with COLOR=magenta each copy
-gets its own random magenta/violet/pink shade.
+Video trail: the live person, cut out of the camera picture, on top of a video, with the same trail as the effect Trail:
+copies, lines, liquid or echo, and all its settings (snapshot_trail.py).
 
-Panasonic feed (/aw-e600) -> Hailo YOLOv8 segmentation finds people -> person + copies over the video
--> MediaMTX /aw-person. The video's sound plays on the Pi (VIDEO_SOUND=off mutes it).
+Panasonic feed (/aw-e600) -> Hailo YOLOv8 segmentation finds people -> the person over the video -> the trail
+-> MediaMTX /aw-person. The video's sound plays on the Pi, or with output=pc in the
+dashboard page that is open on another computer: run/video.sound tells it which video, and when it started.
 
 Run (aw_e600_feed.sh must be running; nothing else may use the Hailo):
-  vis show video-trail              real colours
-  vis show video-trail magenta      magenta copies
-or directly: ~/vision/.venv/bin/python ~/vision/fx/video_trail.py   (COLOR=magenta for the colours)
+  vis show video-trail                    vis show video-trail "video=My Way.mp4" style=liquid sound=off
 View on your PC at:
   http://192.168.1.18:8889/aw-person
-Split off from snapshot_trail.py (its "video" mode) on 2026-12-08.
+
+A video is played from a copy in the size of the camera picture (fxlib.small_copy). The first time there is none yet: then the
+original plays, which is heavy, and the copy is used from the next time it starts.
 """
 
 import atexit
 import glob
-import copy
+import json
 import os
 import sys
-import time
 from types import SimpleNamespace
 
 import cv2
-import numpy as np
 
 import fxlib
+import snapshot_trail
 
-# ---- Settings ---------------------------------------------------------------
-INTERVAL = 0.3       # seconds between copies
-LIFETIME = 6.0       # seconds a copy stays, fading out; ~20 visible at 0.3 s / 6 s
-SNAP_OPACITY = 0.75  # how solid a copy is (0..1); lower = more see-through
-HOLD = 0.5           # part of LIFETIME a copy stays at full SNAP_OPACITY before it starts fading (0..1)
-MIN_AREA = 1500      # pixels; smaller person outlines are ignored (false detections)
-GROW = 0             # pixels to grow the person outline outwards; 0 = tight to the body
-FEATHER = 3          # softness of the cut-out edge (odd number); 1 = hard edge
-PERSON_SCALE = 1.0   # the camera picture (so the person) is shrunk by this, centred on the video; 1 = original size
-
-# Colour of the copies: "none" = real colours, "magenta" = each copy a random shade from TINT_HUES.
-# vis: "vis start video-trail magenta" sets COLOR=magenta.
-COLOR = os.environ.get("COLOR", "none")
-TINT_AMOUNT = 0.6    # how strongly the copies are coloured (0..1; 1 = flat colour)
-TINT_HUES = (135, 170)         # OpenCV hue: 135 = violet, 150 = magenta, 170 = pink
-TINT_SATURATION = (170, 255)   # random in between; lower = paler shades
-
-# Which video: $VIDEO_FILE, else the newest file in ~/Videos. Its sound plays unless VIDEO_SOUND=off
-# (vis sets that when it starts this together with karaoke, which has its own click track).
-def newest_video():
-    return max(glob.glob(os.path.expanduser("~/Videos/*")), key=os.path.getmtime, default="")
-
-
-def defaults():
-    return SimpleNamespace(color="none", video=newest_video(), sound="on")
-
-
-_rng = np.random.default_rng()
+# ---- Settings (all can be changed as name=value, also while it runs: vis set style=lines) ----------------------
+DEFAULTS = SimpleNamespace(
+    VIDEO="newest",      # file in ~/Videos, or "newest": the one added last
+    SOUND="on",          # "on" or "off"; vis turns it off in a preview and under the karaoke's click track
+    OUTPUT="pi",         # where the sound is: "pi", or "pc" = the dashboard in a browser plays it
+    DELAY=400,           # ms the sound waits, because the picture needs time to get to the projector
+    TURN=0,              # another number = play the video from the start
+    # The trail; what they do is in snapshot_trail.py.
+    STYLE="copies",
+    COLOR="real",
+    LINE_COLOR="white",
+    ECHO_COLOR="real",
+    EVERY=0.3,
+    LINE_EVERY=0.8,
+    LIFE=6.0,
+    LENGTH=1.0,
+    OPACITY=75,
+    FADE=50,
+    TINT=60,
+    FLOW=50,
+)
+CHOICES = {**snapshot_trail.CHOICES, "SOUND": ("on", "off"), "OUTPUT": ("pi", "pc")}
+FEATHER = 3              # softness of the person's edge on the video (odd number); 1 = hard edge
+VIDEOS = os.path.expanduser("~/Videos")
 
 
-def magenta_shade():
-    """A random BGR colour from TINT_HUES / TINT_SATURATION, at full brightness."""
-    hsv = np.array([[[_rng.integers(TINT_HUES[0], TINT_HUES[1] + 1),
-                      _rng.integers(TINT_SATURATION[0], TINT_SATURATION[1] + 1), 255]]], dtype=np.uint8)
-    return tuple(int(c) for c in cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0])
-
-
-class Copy:
-    """A frozen cut-out of the person. Only the area around them is kept, prepared once."""
-
-    def __init__(self, frame, mask, taken, color):
-        self.roi = fxlib.mask_roi(mask, FEATHER)
-        pixels = frame[self.roi]
-        if color == "magenta" and TINT_AMOUNT:
-            tint = np.empty_like(pixels)
-            tint[:] = magenta_shade()
-            pixels = cv2.addWeighted(pixels, 1 - TINT_AMOUNT, tint, TINT_AMOUNT, 0)
-        self.pixels = pixels.copy()
-        self.alpha = fxlib.feather(mask[self.roi], FEATHER)
-        self.taken = taken
-
-    def draw(self, out, now):
-        """Blend onto out in place, fading with age. False once it has faded away."""
-        age = (now - self.taken) / LIFETIME
-        if age >= 1:
-            return False
-        life = 1.0 if age < HOLD else 1 - (age - HOLD) / (1 - HOLD)   # hold, then fade to 0
-        fxlib.blend(out[self.roi], self.pixels, self.alpha * (SNAP_OPACITY * life))
-        return True
+def video_path(name):
+    if name != "newest":
+        return os.path.join(VIDEOS, name)
+    return max((f for f in glob.glob(VIDEOS + "/*") if os.path.isfile(f)), key=os.path.getmtime, default="")
 
 
 def parse_settings(words, base):
-    """color=none|magenta, sound=on|off and video=<file in ~/Videos, or a path> -> a changed copy of base, or ValueError."""
-    changed = copy.copy(base)
-    for word in words:
-        name, _, value = word.partition("=")
-        if name == "color" and value in ("none", "magenta"):
-            changed.color = value
-        elif name == "sound" and value in ("on", "off"):        # only used when a video starts
-            changed.sound = value
-        elif name == "video":
-            changed.video = os.path.join(os.path.expanduser("~/Videos"), value)     # a full path stays as it is
-            if not os.path.isfile(changed.video):
-                raise ValueError(f"no video {changed.video}")
-        else:
-            raise ValueError(f"'{word}': use color=none, color=magenta, sound=on, sound=off or video=<file>")
+    changed = fxlib.parse_named(words, base, CHOICES)
+    if not os.path.isfile(video_path(changed.VIDEO)):
+        raise ValueError(f"no video '{changed.VIDEO}' in ~/Videos")
     return changed
 
 
 main_video = None      # the video the effect itself plays; the preview shares it unless it wants another one
 
 
+SOUND_FILE = os.path.join(fxlib.RUN, "video.sound")
+told = None            # what the dashboard was told last
+
+
+def tell(sound):
+    """Tell the dashboard what sound to play: a dict, or None for nothing. Called for every frame."""
+    global told
+    if sound == told:
+        return
+    told = sound
+    if sound is None:
+        if os.path.exists(SOUND_FILE):
+            os.remove(SOUND_FILE)
+        return
+    with open(SOUND_FILE + ".new", "w") as f:
+        json.dump({**sound, "pid": os.getpid()}, f)
+    os.replace(SOUND_FILE + ".new", SOUND_FILE)
+
+
 def make_effect(s, preview=False):
-    """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings (color, video),
-    which may change between frames. preview: a second picture next to the effect, so without sound."""
-    copies = []
-    state = {"last_copy": 0.0, "video": None}
+    """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
+    between frames. preview: a second picture next to the effect, so without sound."""
+    state = SimpleNamespace(video=None, wanted=None, path=None)
+    trail = snapshot_trail.make_effect(s)
 
     def video(width, height):
         global main_video
-        if preview and main_video is not None and main_video.path == s.video:
+        if state.wanted != (s.VIDEO, s.TURN):
+            state.wanted, state.path = (s.VIDEO, s.TURN), video_path(s.VIDEO)
+            close()
+        if preview and main_video is not None and main_video.path == state.path:
             close()
             return main_video
-        if state["video"] is None or state["video"].path != s.video:
-            close()
-            state["video"] = fxlib.VideoLoop(s.video, width, height, s.sound == "on" and not preview)
+        sound, delay = s.SOUND == "on" and s.OUTPUT == "pi" and not preview, s.DELAY / 1000
+        if state.video is None:
+            state.video = fxlib.VideoLoop(state.path, width, height, sound, delay)
             if not preview:
-                main_video = state["video"]
-        return state["video"]
+                main_video = state.video
+        state.video.set_sound(sound, delay)
+        if not preview:
+            first = state.video.shown
+            tell({"video": os.path.basename(state.path), "start": first * 1000, "delay": s.DELAY}
+                 if first and s.SOUND == "on" and s.OUTPUT == "pc" else None)
+        return state.video
 
     def close():
         global main_video
-        if state["video"] is not None:
-            if main_video is state["video"]:
+        if state.video is not None:
+            if main_video is state.video:
                 main_video = None
-            state["video"].close()
-            state["video"] = None
+                tell(None)
+            state.video.close()
+            state.video = None
 
     def effect(frame, objects, geometry):
         height, width = frame.shape[:2]
-        now = time.monotonic()
-        mask = fxlib.person_mask(objects, *geometry, width, height, GROW)
-        if PERSON_SCALE != 1:
-            # Shrink camera picture and outline around the centre: the person appears smaller, in the
-            # middle of the video.
-            k = PERSON_SCALE
-            m = np.float32([[k, 0, (1 - k) * width / 2], [0, k, (1 - k) * height / 2]])
-            frame = cv2.warpAffine(frame, m, (width, height), flags=cv2.INTER_AREA)
-            mask = cv2.warpAffine(mask, m, (width, height), flags=cv2.INTER_NEAREST)
-        present = cv2.countNonZero(mask) >= MIN_AREA
-
-        if present and now - state["last_copy"] >= INTERVAL:
-            copies.append(Copy(frame, mask, now, s.color))
-            state["last_copy"] = now
-
         out = video(width, height).get()
-        copies[:] = [c for c in copies if c.draw(out, now)]      # oldest first, newer on top
-
-        if present:                                              # the live person on top
+        mask = fxlib.person_mask(objects, *geometry, width, height, 0)
+        if cv2.countNonZero(mask) >= snapshot_trail.MIN_AREA:
             roi = fxlib.mask_roi(mask, FEATHER)
             fxlib.blend(out[roi], frame[roi], fxlib.feather(mask[roi], FEATHER))
-        return out
+        return trail(out, objects, geometry)           # for the trail, the video is the room
 
     effect.close = close
     atexit.register(close)
@@ -168,14 +139,13 @@ def make_effect(s, preview=False):
 
 
 def main():
-    video = os.environ.get("VIDEO_FILE") or newest_video()
-    if not os.path.isfile(video):
-        sys.exit(f"No video found ({video or 'nothing in ~/Videos'}); set VIDEO_FILE=/path/to/video")
-    if COLOR not in ("none", "magenta"):
-        sys.exit(f"COLOR must be none or magenta, not {COLOR}")
-    print(f"Background video: {video}", flush=True)
-    sound = "off" if os.environ.get("VIDEO_SOUND") == "off" else "on"
-    fxlib.run_person_effect("video-trail", SimpleNamespace(color=COLOR, video=video, sound=sound))
+    words = sys.argv[1:] + os.environ.get("VIDEO_SET", "").splitlines()
+    try:
+        s = parse_settings(words, DEFAULTS)
+    except ValueError as e:
+        sys.exit(str(e))
+    print("Settings:", " ".join(words) or "defaults", flush=True)
+    fxlib.run_person_effect("video-trail", s)
 
 
 if __name__ == "__main__":

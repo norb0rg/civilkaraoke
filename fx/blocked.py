@@ -35,14 +35,14 @@ DEFAULTS = SimpleNamespace(
     COLOR="white",     # "white" or "red"
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
-    BLUR=18,           # how soft, in pixels; higher = fewer details left
+    BLUR=10,           # how soft, in pixels; higher = fewer details left
     PIXELS=26,         # size of the coarse pixels around the face; 0 = none
-    PIXEL_STRENGTH=50, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
-    DETAIL=80,         # how strong the light and dark inside the shape are, in %; 0 = one flat colour
+    PIXEL_STRENGTH=100, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
+    DETAIL=110,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=3,      # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
-    BRIGHTNESS=100,    # how light the whole shape and its glow are, in %
-    EDGE=4,            # softness of the edge, in pixels; 0 = sharp
-    GLOW=40,           # how much the edge shines, in %; 0 = not
+    BRIGHTNESS=70,     # how light the whole shape and its glow are, in %
+    EDGE=2,            # softness of the edge, in pixels; 0 = sharp
+    GLOW=100,          # how much the edge shines, in %; 0 = not
     GRID=50,           # how strong the grid on the picture behind is, towards the sides, in %; 0 = none
 )
 CHOICES = {"COLOR": ("white", "red"), "NOISE": ("on", "off")}
@@ -124,7 +124,7 @@ class Flicker:
     def _plan(self, now):
         length = _rng.uniform
         if now >= self.next_dark:
-            dark = length(1.0, 5.0)
+            dark = length(1.0, 4.0)
             self.next_dark = now + dark + self._until_dark()
             return [(self.LOW, dark)]
         glitch = []

@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "panasonic"))
@@ -124,15 +125,44 @@ class Ntsc:
             self.proc.wait(timeout=5)
 
 
+def small_copy(path, width, height):
+    """The copy of a video in the size of the camera picture: playing a 1080p original takes more than one of the Pi's four
+    processor cores, next to the effect. If there is none yet, it is made in the background, and for now this is the original."""
+    folder = os.path.join(os.path.dirname(HERE), "cache", "videos")
+    name = os.path.basename(path)
+    small = os.path.join(folder, f"{name}.{int(os.path.getmtime(path))}.{width}x{height}.mp4")
+    if os.path.exists(small):
+        return small
+    os.makedirs(folder, exist_ok=True)
+    for old in os.listdir(folder):                       # copies of videos that were changed or deleted
+        original = os.path.join(os.path.dirname(path), old.rsplit(".", 3)[0])
+        if old.endswith(".mp4") and (original == path or not os.path.exists(original)):
+            os.remove(os.path.join(folder, old))
+    part = small + ".part"
+    if not os.path.exists(part) or time.time() - os.path.getmtime(part) > 30:       # else it is being made
+        # A session of its own, so it is finished also when the effect stops.
+        subprocess.Popen(["nice", "-n", "19", "sh", "-c", 'ffmpeg "$@" && mv "$0" "${0%.part}" || rm -f "$0"', part,
+                          "-nostdin", "-loglevel", "error", "-y", "-i", path, "-map", "0:v:0", "-map", "0:a:0?",
+                          "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},format=yuv420p",
+                          "-fpsmax", "30", "-c:v", "libx264", "-preset", "veryfast", "-tune", "fastdecode", "-crf", "18",
+                          "-c:a", "aac", "-b:a", "192k", "-f", "mp4", part],
+                         stdin=subprocess.DEVNULL, start_new_session=True)
+    return path
+
+
 class VideoLoop:
     """A video file as a looping background: ffmpeg decodes it in real time, scaled and cropped to
     fill width x height, and a thread keeps only the newest frame (get()). With audio=True the sound
-    plays at the same time on the Pi's audio output (ffplay, no window). Both restart together at
-    the end of the file, so they stay roughly in sync."""
+    plays at the same time on the Pi's audio output (ffplay, no window), delay seconds later. Both restart
+    together at the end of the file, so they stay roughly in sync."""
 
-    def __init__(self, path, width, height, audio=True):
-        import threading
-        self.path, self.size, self.audio = path, (width, height), audio
+    def __init__(self, path, width, height, audio=True, delay=0.0):
+        self.path, self.size, self.audio, self.delay = path, (width, height), audio, delay
+        self.started = False               # is there a picture yet?
+        self.shown = None                  # the time of day of the first picture of this pass; None = not there yet
+        self.began = 0.0                   # when this pass of the file started
+        self.file = path                   # what is really played: path, or its small copy
+        self.lock = threading.Lock()       # for procs: [video, sound if it is on]
         self.frame = np.zeros((height, width, 3), dtype=np.uint8)
         self.procs = []
         self.stop = threading.Event()
@@ -143,32 +173,57 @@ class VideoLoop:
         width, height = self.size
         frame_bytes = width * height * 3
         while not self.stop.is_set():                  # one pass of the file per loop
+            self.file = small_copy(self.path, width, height)
             video = subprocess.Popen(
-                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-re", "-i", self.path,
+                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-re", "-i", self.file,
                  "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
                  "-an", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                 stdout=subprocess.PIPE)
-            procs = [video]
-            if self.audio:
-                procs.append(subprocess.Popen(
-                    ["ffplay", "-nodisp", "-autoexit", "-hide_banner", "-loglevel", "error", self.path],
-                    stdin=subprocess.DEVNULL))
-            self.procs = procs
+            with self.lock:
+                self.began, self.shown = time.monotonic(), None
+                self.procs = [video]
+                self._start_sound()
+            if self.stop.is_set():                     # closed just before it started
+                self.close()
             while not self.stop.is_set():
                 data = video.stdout.read(frame_bytes)
                 if len(data) < frame_bytes:
                     break                               # end of the file: start over
                 self.frame = np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
-            for proc in procs:
-                proc.kill()                     # not terminate: ffmpeg would print errors about it
+                self.started = True
+                self.shown = self.shown or time.time()
+            with self.lock:
+                for proc in self.procs:
+                    proc.kill()                 # not terminate: ffmpeg would print errors about it
+                    proc.wait()
+
+    def _start_sound(self):
+        """The sound, from where the picture is now."""
+        if not self.audio or self.stop.is_set():
+            return
+        place = time.monotonic() - self.began - self.delay
+        where = ["-ss", f"{place:.3f}"] if place > 0.05 else ["-af", f"adelay={max(0, round(-place * 1000))}:all=1"]
+        self.procs.append(subprocess.Popen(["ffplay", "-nodisp", "-vn", "-autoexit", "-hide_banner", "-loglevel", "error",
+                                            *where, self.file], stdin=subprocess.DEVNULL))
+
+    def set_sound(self, audio, delay):
+        """Sound on or off, or another delay, while the picture goes on."""
+        with self.lock:
+            if (audio, delay) == (self.audio, self.delay):
+                return
+            self.audio, self.delay = audio, delay
+            for proc in self.procs[1:]:
+                proc.kill()
                 proc.wait()
+            del self.procs[1:]
+            self._start_sound()
 
     def get(self):
         return self.frame.copy()
 
     def close(self):
         self.stop.set()
-        for proc in self.procs:
+        for proc in list(self.procs):
             proc.kill()
 
 
@@ -202,13 +257,12 @@ PERSON_VIEW = "http://192.168.1.18:8889/aw-person"
 
 def person_effect(name, preview=False):
     """(default settings, parse, make_effect) of a person effect. preview: for the second picture, so without sound."""
-    from types import SimpleNamespace
     if name == "trail":
         import snapshot_trail
-        return SimpleNamespace(), no_settings, lambda s: snapshot_trail.make_effect()
+        return snapshot_trail.DEFAULTS, snapshot_trail.parse_settings, snapshot_trail.make_effect
     if name == "video-trail":
         import video_trail
-        return video_trail.defaults(), video_trail.parse_settings, lambda s: video_trail.make_effect(s, preview)
+        return video_trail.DEFAULTS, video_trail.parse_settings, lambda s: video_trail.make_effect(s, preview)
     if name == "mosh-person":
         import ntsc_mosh_seg
         return ntsc_mosh_seg.DEFAULTS, ntsc_mosh_seg.parse_settings, ntsc_mosh_seg.make_effect
@@ -219,12 +273,6 @@ def person_effect(name, preview=False):
         import blocked
         return blocked.DEFAULTS, blocked.parse_settings, blocked.make_effect
     raise ValueError(f"'{name}' is not a person effect")
-
-
-def no_settings(words, base):
-    if words:
-        raise ValueError(f"'{words[0]}': this effect has no settings to change")
-    return base
 
 
 def parse_named(words, base, choices):
@@ -365,7 +413,6 @@ class _Preview(threading.Thread):
         self.fresh.set()
 
     def run(self):
-        import time
         if self.after is not None:
             self.after.join(timeout=5)             # the previous preview uses the same stream
             self.after = None
@@ -484,7 +531,6 @@ def run_person_effect(name, settings):
     (../karaoke/karaoke_stream.py, vhs.py).
     """
     import queue
-    import time
     from picamera2.devices import Hailo
 
     camera = seg.LatestFrame(seg.SOURCE)

@@ -10,8 +10,11 @@
 #   vis stop [task|all]      stop one task, or all of them (default: all effects, feed keeps running)
 #   vis status               what is running, with its view URL
 #                            mosh-person also takes settings: area=person|inside|background quality=12 repeat=6 ...
-#                            body-swap too: show=person|all where=inside|outside boxes=4 box_size=15 pace=0.8 shift=100 back=3 normal=25
-#                            blocked too: color=white|red noise=on|off noise_level=50 blur=18 pixels=26 pixel_strength=50 detail=80 brightness=100 edge=4 glow=40 grid=50 confidence=3
+#                            body-swap too: where=outside|inside shortest=1.5 longest=5 normal=30 glide=70 shift=100 back=3 layers=3 layer_size=25
+#                            trail too: style=copies|lines|liquid|echo color=rgb|magenta|real line_color=white|rgb|magenta echo_color=real|rgb|magenta every=0.3 line_every=0.8 life=6 length=1 opacity=75 fade=50 tint=60 flow=50
+#                            video-trail too: the same as trail, and video=<file in ~/Videos>|newest sound=on|off output=pi|pc (pc = the open dashboard plays it) delay=400 (ms the sound waits for the picture)
+#                            singer too (Chimera sings, ~/karaoke/stream.py): song=agony voice=male|female|child ring=off|on view=head|body|flat back=<file in ~/Videos>|none output=pi|pc singer=100 music=on|off music_level=50 delay=540
+#                            blocked too: color=white|red noise=on|off noise_level=50 blur=10 pixels=26 pixel_strength=100 detail=110 brightness=70 edge=2 glow=100 grid=50 confidence=3
 #                            (mosh-background is short for: mosh-person area=background)
 #                            karaoke = also start the karaoke on it (any task); takes tempo= intro= lead=
 #   vis karaoke on|off [tempo=100] [intro=35] [lead=0.5]
@@ -22,7 +25,7 @@
 #   vis switch <task> [name=value ...]
 #                            only that change, between two person effects: the karaoke and the look stay as they are
 #   vis set name=value ...   change settings of the running effect without restarting it (mosh-person:
-#                            area=background quality=12 ...; video-trail: color=magenta|none video=<file in ~/Videos>)
+#                            area=background quality=12 ...)
 #   vis preview [task] [name=value ...] | off
 #                            run another effect, or the same one with other settings, next to the running one and show it
 #                            in a second picture only. Not for two tasks that need different Hailo models.
@@ -48,6 +51,7 @@ mkdir -p "$RUN" "$LOGS"
 declare -A T=(
   [feed]="aw-e600|$V/panasonic/aw_e600_feed.sh"
   [personface]="aw-personface|$PY $V/panasonic/aw_personface_stream.py"
+  [track]="aw-track|$PY $V/panasonic/aw_track_stream.py"
   [pose]="aw-pose|$PY $V/panasonic/aw_pose_stream.py"
   [detect]="aw-detect|$PY $V/panasonic/aw_detect_stream.py"
   [seg]="aw-seg|$PY $V/panasonic/aw_seg_stream.py"
@@ -62,8 +66,9 @@ declare -A T=(
   [video-trail]="aw-person|$PY $V/fx/video_trail.py"
   [body-swap]="aw-person|$PY $V/fx/body_swap.py"
   [blocked]="aw-person|$PY $V/fx/blocked.py"
+  [singer]="aw-singer|$PY $HOME/karaoke/stream.py"
 )
-ORDER="feed personface pose detect seg seg8 classify depth lowlight mosh echo mosh-person trail video-trail body-swap blocked"
+ORDER="feed personface track pose detect seg seg8 classify depth lowlight mosh echo mosh-person trail video-trail body-swap blocked singer"
 
 path_of() { echo "${T[$1]%%|*}"; }
 cmd_of()  { echo "${T[$1]#*|}"; }
@@ -92,17 +97,18 @@ looks() { (cd "$V/fx/presets" && ls -- *.json | sed 's/\.json//' | tr '\n' ' ');
 # same Hailo model and stream, so the running one can work out the picture of another one too, or change into it
 # without a restart (fxlib.Live).
 person() { case "$1" in trail|video-trail|mosh-person|body-swap|blocked) true ;; *) false ;; esac; }
-hailo()  { case "$1" in feed|mosh|echo) false ;; *) true ;; esac; }
+hailo()  { case "$1" in feed|mosh|echo|singer) false ;; *) true ;; esac; }
 previewing() { running preview && cat "$RUN/preview.src"; }   # the task that runs as a preview of its own, if any
 
 live_task() {   # the running effect, if its settings can change while it runs
   local t; t=$(current)
-  case "$t" in mosh-person|video-trail|body-swap|blocked) echo "$t" ;; *) return 1 ;; esac
+  case "$t" in mosh-person|trail|video-trail|body-swap|blocked|singer) echo "$t" ;; *) return 1 ;; esac
 }
 note_area() {   # words: remember which area mosh-person was told to mosh, for vis status
   local word; for word in "$@"; do case "$word" in area=person|area=inside|area=background) echo "${word#*=}" > "$RUN/mosh-person.area" ;; esac; done
 }
-write_live() {   # set|preview name=value ...: one per line, in one go, so the effect never reads half a file
+live_file() { if [ "$1" = singer ]; then echo singer; else echo set; fi; }      # the singer has its own, because it can run beside a person effect
+write_live() {   # set|preview|singer name=value ...: one per line, in one go, so the effect never reads half a file
   local file="$RUN/live.$1" word; shift
   for word in "$@"; do [[ $word =~ ^[a-z_]+=.+$ ]] || { echo "'$word' must look like name=value"; exit 1; }; done
   printf '%s\n' "$@" > "$file.new" && mv "$file.new" "$file"
@@ -172,7 +178,7 @@ preview() {   # task name=value ...: run it next to what is running, for a look;
     echo "$task can't be previewed while $now runs: both need the Hailo, with different models"; exit 1
   fi
   if [ "$(previewing)" = "$task" ]; then                    # it is there already: only its settings change
-    if [ $# -gt 0 ]; then write_live set "$@"; fi
+    if [ $# -gt 0 ]; then write_live "$(live_file "$task")" "$@"; fi
     return
   fi
   if person "$(previewing)" && person "$task"; then         # the preview changes into it
@@ -180,15 +186,16 @@ preview() {   # task name=value ...: run it next to what is running, for a look;
   fi
   stop_task preview >/dev/null
   need_feed
-  unset COLOR VIDEO_FILE
+  export SINGER_SET="" VIDEO_SET=""
   for word in "$@"; do
     case "$task $word" in
-      "video-trail color="*) export COLOR=${word#*=} ;;
-      "video-trail video="*) export VIDEO_FILE=$HOME/Videos/${word#*=} ;;
+      "video-trail "*) VIDEO_SET+="$word"$'\n' ;;
+      "singer "*) SINGER_SET+="$word"$'\n' ;;      # these can have spaces
       *) settings="$settings $word" ;;
     esac
   done
-  FX_SET=$settings VIDEO_SOUND=off setsid bash -c "exec $(cmd_of "$task")" >"$LOGS/preview.log" 2>&1 < /dev/null &
+  VIDEO_SET+="sound=off"
+  FX_SET=$settings SINGER_MUTE=1 setsid bash -c "exec $(cmd_of "$task")" >"$LOGS/preview.log" 2>&1 < /dev/null &
   echo $! > "$RUN/preview.pid"; echo "$task" > "$RUN/preview.src"
   if wait_stream "$(path_of "$task")" 40 preview; then
     touch "$RUN/preview.ready"; echo "Preview of $task -> http://$HOST:8889/$(path_of "$task")"
@@ -286,8 +293,11 @@ case "$1" in
     echo "mosh-person takes settings too, e.g.: vis start mosh-person area=inside quality=12 repeat=6"
     echo "  area = what is moshed: person, inside (only inside the outline) or background"
     echo "  (trail bg_trail grow feather cycle reset_fade keyint repeat quality corrupt block fade bg_fade glitch heal_scramble)"
-    echo "body-swap: show=person|all (all = also the wall) where=inside|outside (the strips) boxes=4 box_size=15 pace=0.8 shift=100 back=3 normal=25"
-    echo "blocked: color=white|red noise=on|off noise_level=50 blur=18 pixels=26 pixel_strength=50 detail=80 brightness=100 edge=4 glow=40 grid=50 confidence=3"
+    echo "body-swap: where=outside|inside shortest=1.5 longest=5 normal=30 glide=70 shift=100 back=3 layers=3 layer_size=25"
+    echo "trail: style=copies|lines|liquid|echo color=rgb|magenta|real line_color=white|rgb|magenta echo_color=real|rgb|magenta every=0.3 line_every=0.8 life=6 length=1 opacity=75 fade=50 tint=60 flow=50"
+    echo "video-trail: the same as trail, and video=(file in ~/Videos)|newest sound=on|off output=pi|pc delay=400"
+    echo "singer: song=agony voice=male|female|child ring=off|on view=head|body|flat back=(file in ~/Videos)|none output=pi|pc singer=100 music=on|off music_level=50 delay=540"
+    echo "blocked: color=white|red noise=on|off noise_level=50 blur=10 pixels=26 pixel_strength=100 detail=110 brightness=70 edge=2 glow=100 grid=50 confidence=3"
     ;;
   start)
     task=$2; shift 2; look=off; karaoke=off  # default: no VHS look, no karaoke
@@ -296,18 +306,20 @@ case "$1" in
       for t in $ORDER; do [ "$t" != feed ] && stop_task "$t"; done
     fi
     known "$task"
-    FX_SET=""; keep=no
-    unset KARAOKE_TEMPO KARAOKE_LEAD KARAOKE_INTRO COLOR
+    FX_SET=""; keep=no; export SINGER_SET="" VIDEO_SET=""      # the last two: one setting per line, because they can have spaces
+    unset KARAOKE_TEMPO KARAOKE_LEAD KARAOKE_INTRO
     for word in "$@"; do
       case "$word" in
         karaoke) karaoke=on ;;
         from-preview) keep=yes ;;            # it runs as a preview: keep it, with the settings it has there
-        magenta) [ "$task" = video-trail ] || { echo "magenta is for video-trail"; exit 1; }; export COLOR=magenta ;;
+        magenta) [ "$task" = video-trail ] || { echo "magenta is for video-trail"; exit 1; }; VIDEO_SET+="color=magenta"$'\n' ;;
         tempo=*|lead=*|intro=*) karaoke_word "$word" ;;
         ntsc=off) look=off ;;
         *=*) case "$task" in
-               mosh-person|body-swap|blocked) FX_SET="$FX_SET $word" ;;
-               *) echo "$task has no settings to change ('$word'); mosh-person, body-swap and blocked do"; exit 1 ;;
+               trail|mosh-person|body-swap|blocked) FX_SET="$FX_SET $word" ;;
+               singer) SINGER_SET+="$word"$'\n' ;;
+               video-trail) VIDEO_SET+="$word"$'\n' ;;
+               *) echo "$task has no settings to change ('$word'); singer, trail, video-trail, mosh-person, body-swap and blocked do"; exit 1 ;;
              esac ;;
         *) look=$(look_name "$word") || { echo "Unknown word '$word'. Use ntsc, a look ($(looks)) or name=value"; exit 1; } ;;
       esac
@@ -315,9 +327,10 @@ case "$1" in
     export FX_SET
     # shellcheck disable=SC2086
     if [ "$task" = mosh-person ]; then note_area area=person $FX_SET; fi
-    if [ $karaoke = on ]; then export VIDEO_SOUND=off; fi   # video-trail: no video sound under the click track
+    if [ $karaoke = on ]; then VIDEO_SET+="sound=off"; fi   # video-trail: no video sound under the click track
     # video-trail starts anew, because as a preview it has no sound.
     if [ $keep = yes ] && [ "$(previewing)" = "$task" ] && [ -f "$RUN/preview.ready" ] && [ "$task" != video-trail ]; then
+      if [ "$task" = singer ]; then write_live singer mute=off; fi      # with sound now, and from the start of the song
       mv "$RUN/preview.pid" "$RUN/$task.pid"; mv "$LOGS/preview.log" "$LOGS/$task.log"; rm -f "$RUN"/preview.*
       ok=0; set_steps "$task" $karaoke "$look" || ok=1
       if running projector; then project "$task"; fi         # first the new picture, then the old effect goes
@@ -329,10 +342,7 @@ case "$1" in
     if person "$now" && person "$task" && [ "$now" != "$task" ] && ! outdated "$now"; then
       # shellcheck disable=SC2206
       words=($FX_SET)
-      if [ "$task" = video-trail ]; then
-        words=("color=${COLOR:-none}" "sound=${VIDEO_SOUND:-on}")
-        if [ -n "$VIDEO_FILE" ]; then words+=("video=$VIDEO_FILE"); fi
-      fi
+      if [ "$task" = video-trail ] && [ -n "$VIDEO_SET" ]; then mapfile -t words <<< "${VIDEO_SET%$'\n'}"; fi
       become "$now" "$task" "${words[@]}" || exit 1
       stop_task preview >/dev/null
       had=off; if on vhs "$task"; then had=$(cat "$RUN/vhs.look"); fi
@@ -382,9 +392,9 @@ case "$1" in
     ;;
   set)
     shift
-    task=$(live_task) || { echo "Nothing is running that can change its settings (mosh-person, body-swap, blocked, video-trail)"; exit 1; }
+    task=$(live_task) || { echo "Nothing is running that can change its settings (singer, trail, mosh-person, body-swap, blocked, video-trail)"; exit 1; }
     [ $# -gt 0 ] || { echo "Use: vis set name=value ..."; exit 1; }
-    write_live set "$@"; [ "$task" = mosh-person ] && note_area "$@"; echo "$task: $*"
+    write_live "$(live_file "$task")" "$@"; [ "$task" = mosh-person ] && note_area "$@"; echo "$task: $*"
     ;;
   preview)
     shift
@@ -447,5 +457,5 @@ case "$1" in
     ;;
   hide) stop_task projector ;;
   log)  [ "$2" = vhs ] || [ "$2" = karaoke ] || [ "$2" = preview ] || known "$2"; tail -n "${3:-30}" "$LOGS/$2.log" ;;
-  *)    sed -n '2,34p' "$0"; exit 1 ;;
+  *)    sed -n '2,37p' "$0"; exit 1 ;;
 esac
