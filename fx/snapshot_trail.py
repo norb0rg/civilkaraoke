@@ -18,6 +18,7 @@ View on your PC at:
 The video version (person + trail over a video) is video_trail.py.
 """
 
+import atexit
 import math
 import os
 import sys
@@ -312,16 +313,27 @@ class Liquid:
 STYLES = {"copies": Copies, "lines": Lines, "liquid": Liquid, "echo": Echo}
 
 
-def make_effect(s):
+def make_effect(s, over_source=True):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
-    between frames."""
-    state = SimpleNamespace(name=None, style=None)
+    between frames. over_source: while the Source box plays a YouTube stream or a video, the person (from the camera)
+    and the trail lie over that instead of the room. Video trail turns it off: it has a video of its own."""
+    state = SimpleNamespace(name=None, style=None, source=None)
 
     def effect(frame, objects, geometry):
         height, width = frame.shape[:2]
         mask = fxlib.person_mask(objects, *geometry, width, height, 0)
         if cv2.countNonZero(mask) < MIN_AREA:
             mask = None
+        if over_source:
+            if state.source is None:
+                state.source = fxlib.SourceStream(width, height)
+                atexit.register(state.source.close)
+            back = state.source.get()
+            if back is not None:                       # the person on the source; for the trail, that is the room
+                if mask is not None:
+                    roi = fxlib.mask_roi(mask, FEATHER)
+                    fxlib.blend(back[roi], frame[roi], fxlib.feather(mask[roi], FEATHER))
+                frame = back
         if state.name != s.STYLE:
             state.name, state.style = s.STYLE, STYLES[s.STYLE](s)
         out = state.style.draw(frame, mask, time.monotonic())

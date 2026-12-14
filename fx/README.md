@@ -57,7 +57,7 @@ must be running.
   same trail as Trail and all its settings (it runs `snapshot_trail.py` with the video as the room). Own settings: `video=<file in ~/Videos>`
   (default `newest`), `sound=on|off`, `delay=400` (ms the sound waits for the picture). The sound is off in a preview and under the karaoke.
   Everything behind the person is replaced, also what they hold. `fxlib.VideoLoop` plays the video at the camera size (704×474), from a
-  small copy in `cache/videos` (`fxlib.small_copy`). The copy is made the first time a video is used; until then the heavy original plays.
+  video from its stream-ready version in ~/Videos/streaming (`source/streaming.py`), made first if there is none.
 - **fxlib.py:** the shared parts: person outline, region blending (`mask_roi`, `blend`: OpenCV, only around the
   person), ntsc-rs as a per-frame filter (used by `vhs.py`), stream output, and the camera → Hailo → effect loop. The Hailo helpers come from `../panasonic/aw_seg8_stream.py`, so its thresholds apply here too.
 

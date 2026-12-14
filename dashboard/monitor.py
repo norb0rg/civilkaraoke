@@ -142,7 +142,7 @@ class Errors:
 class Monitor:
     def __init__(self, tasks):
         self.names = [t for t in tasks if t != "feed"] + list(STEPS)
-        self.now = {"cpu": None, "ram": None, "cpuTemp": None, "fanRpm": None, "hailoTemp": None, "fps": {}, "feedFps": None}
+        self.now = {"cpu": None, "ram": None, "cpuTemp": None, "fanRpm": None, "hailoTemp": None, "fps": {}, "feedFps": None, "wifi": None}
         self.asked = 0.0
         self.wake = threading.Event()
         self.hailo = None
@@ -195,6 +195,7 @@ class Monitor:
                 hailo = self.now["hailoTemp"]
                 self.errors.set("hailo", hailo is not None and hailo >= 104, f"The Hailo is slowing itself down ({hailo} °C)")
                 signal = wifi_signal()
+                self.now["wifi"] = signal
                 weak = signal is not None and signal < (-67 if weak else -70)
                 self.errors.set("wifi", weak, f"Weak Wi-Fi ({signal:.0f} dBm)" if weak else "Weak Wi-Fi")
                 self.errors.set("nowifi", had_wifi and signal is None, "No Wi-Fi connection")

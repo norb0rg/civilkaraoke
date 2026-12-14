@@ -12,8 +12,7 @@ Run (aw_e600_feed.sh must be running; nothing else may use the Hailo):
 View on your PC at:
   http://192.168.1.18:8889/aw-person
 
-A video is played from a copy in the size of the camera picture (fxlib.small_copy). The first time there is none yet: then the
-original plays, which is heavy, and the copy is used from the next time it starts.
+The video plays straight from ~/Videos. It always plays from its stream-ready version in ~/Videos/streaming (source/streaming.py), made first if there is none.
 """
 
 import atexit
@@ -93,7 +92,7 @@ def make_effect(s, preview=False):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
     between frames. preview: a second picture next to the effect, so without sound."""
     state = SimpleNamespace(video=None, wanted=None, path=None)
-    trail = snapshot_trail.make_effect(s)
+    trail = snapshot_trail.make_effect(s, over_source=False)
 
     def video(width, height):
         global main_video

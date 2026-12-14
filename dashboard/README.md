@@ -9,7 +9,7 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
 
 - Pick an effect, set its options, then press Start.
 - Settings are sliders. A faded value is the default; the recommended range is to the right. The (i) beside a setting
-  explains it on hover, the (i) at Effects and at Hailo explain those in short, and the (i) beside the effect name in Effect settings explains the chosen effect with
+  explains it on hover, the (i) at Effects and at Hailo explain those in short, and the (i) beside the effect name in Visual settings explains the chosen effect with
   all its settings. Options are remembered per effect in the browser; "Reset to defaults" clears them.
 - The settings, their ranges and (i) texts are in `params.py`, and so are extra buttons with a saved set of settings (`SETS`). The defaults are read from the effect scripts.
 - "Karaoke" has its own box and works on everything. In Live, "Show lyrics" switches at once. Tempo, intro
@@ -28,7 +28,7 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
 - Start on the effect that already runs applies the waiting changes without restarting it. This works for Trail, Mosh person /
   background, Body swap, Blocked and Video trail, the effects with settings. Start on another effect switches to it.
 - If the effect's files were changed after it started, the page says so and Start restarts it once.
-- Mosh person / background has a toggle for what is moshed, at the top of Effect settings: Person, Inside person or Background.
+- Mosh person / background has a toggle for what is moshed, at the top of Visual settings: Person, Inside person or Background.
   It follows Hold, Hold preview and Live like the other options and never restarts the effect. The page shows the options
   that do something in the chosen area. Trail length and trail ending are kept separately for Person and Background.
   Trail and Video trail work the same way with their Style: Copies, Lines, Liquid or Echo.
@@ -41,8 +41,15 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
   effect is running). Switching it on shows the camera, with the karaoke and VHS look that are set.
 - Start and Stop in the Visuals box are for the effect. After Stop the projector goes back to the camera.
   Stop all also takes the karaoke and the VHS look off the plain camera, and clears the chosen effect (its settings are kept). Neither stops the camera.
-- Singer (Chimera sings, `~/karaoke/stream.py`) is an effect like the others, except that its sound comes from the Pi and its preview is silent. "Sing from the start" is
-  under its settings while it runs. "Sound from: This computer" lets the dashboard page itself play the song, in step
+- Source (a foldable group at the top of Visuals, like Effects and Hailo; follows Hold / Live, not previewed): the picture under everything: the camera, a saved video (loops) or a YouTube video or
+  live stream, with or without its sound (`vis source`, `~/vision/source/source.py` -> /aw-source). Live plays a change at once, Hold waits for Start.
+  Sound from the Pi (through PipeWire; direct ALSA used a 2-sample period and kept a whole core busy) or from this computer (Opus in
+  the stream, played by the page over WebRTC, delay = its receive buffer, changeable live). A saved video is sent from its small copy
+  (`source/streaming.py` keeps stream-ready versions in ~/Videos/streaming, originals untouched; videos always play from them, sent without decoding or encoding, about 1 % CPU; a new video waits until its version is made). YouTube is re-encoded.
+  Chimera and the VHS look lie on it like on the camera. Trail lies over it: the Hailo looks only at the camera, the person and trail go on the video. Other effects use the camera.
+- Chimera (the box was called Singer; `~/karaoke/stream.py`) has its own box below Visual settings since 2026-12-14: a layer on whatever runs, also the plain camera
+  (`vis singer`). It goes on singing when the effect below changes; it always lies on what plays below it (no background choice of its own since 2026-12-14).
+  Like the karaoke box it follows Hold and Live. Stop moves it onto the camera, Stop all switches it off. Sing loads the song and shows its text; Play, Pause and Restart are in its box (also `vis singer play|pause|restart`). "Sound from: This computer" lets the dashboard page itself play the song, in step
   with the projector (`~/karaoke/web/singer-sound.js`). Its settings can change live; another song, voice or ring starts the song over.
 - The Effects and Hailo lists have Hide / Show; Effects starts shown, Hailo hidden, and the browser remembers it.
 - A green light = running. Segmentation (v8) also lights up when a person effect uses it.
@@ -51,7 +58,7 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
   fine, yellow = raised, orange = high, red = limiting (the Pi slows down at 80 °C, the Hailo at 104 °C). The limits are
   `LEVELS` in `index.html`. It pauses when no page
   is open.
-- Effect settings, Karaoke and VHS look are drop-down boxes; the browser remembers which ones are open.
+- Visual settings, Karaoke and VHS look are drop-down boxes; the browser remembers which ones are open.
 - The line under the preview's title says whether a change is in use: yellow = being applied, orange = waits for Start,
   green = applied, red = it failed. For options, "Applied" means the effect itself has said so in its log (`Changed:`).
 - "Error log" shows the three latest problems: low voltage, the Pi or the Hailo slowing itself down, weak or lost Wi-Fi

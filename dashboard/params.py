@@ -110,6 +110,13 @@ TRAIL_PARAMS = [
 ]
 
 
+# The YouTube choices in the Source box: title and link. Add more here.
+YOUTUBE = [
+    ("MEDview: DN-Skrapan, Stockholm (live)", "https://www.youtube.com/watch?v=agY6ZaM1G_o"),
+    ("The Gävle Goat (live)", "https://www.youtube.com/watch?v=FLfqW4Ohx0g"),
+]
+
+
 def video_choices():
     files = sorted((f for f in (Path.home() / "Videos").iterdir() if f.is_file() and not f.name.startswith(".")),
                    key=lambda f: f.stat().st_mtime, reverse=True)
@@ -191,17 +198,16 @@ SETS = {"body-swap": {"My default": {"where": "inside", "normal": "50", "glide":
 
 SINGER_PARAMS = [
     p("song", "Song", SINGER, None, None, None, None, "What Chimera sings. Another song starts from the beginning.", choices=singer.choices),
-    p("view", "Singer", SINGER, None, None, None, None, "What you see of Chimera: the head or the whole body in 3D, or the head from the side.",
+    p("view", "Chimera", SINGER, None, None, None, None, "What you see of Chimera: the head or the whole body in 3D, or the head from the side.",
       keys={"head": "3D head", "body": "3D body", "flat": "Side view"}),
     p("voice", "Voice", SINGER, None, None, None, None, "The throat that sings. Another voice starts the song again.",
       keys={"male": "Man", "female": "Woman", "child": "Child"}),
     p("ring", "Ring", SINGER, None, None, None, None, "The singer's ring: a narrowed throat gives a piercing, operatic tone. Changing it starts the song again.",
       keys={"off": "Off", "on": "On"}),
-    p("back", "Background", SINGER, None, None, None, None, "The looped video behind it, from ~/Videos.", choices=singer.choices),
     p("output", "Sound from", SINGER, None, None, None, None,
       "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open.",
       keys={"pi": "Pi", "pc": "This computer"}),
-    p("singer", "Singer volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud Chimera sings."),
+    p("singer", "Chimera volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud Chimera sings."),
     p("music", "Backing track", SINGER, None, None, None, None, "The music of the song with it.", keys={"on": "On", "off": "Off"}),
     p("music_level", "Backing volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud the backing track is."),
     p("delay", "Sound delay (ms)", SINGER, 0, 2000, 10, (0, 1000, 10),
@@ -209,7 +215,7 @@ SINGER_PARAMS = [
       "A Bluetooth speaker adds its own delay, so it needs a lower value."),
 ]
 
-SETTINGS = {"singer": SINGER_PARAMS, "trail": TRAIL_PARAMS, "video-trail": VIDEO_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
+SETTINGS = {"trail": TRAIL_PARAMS, "video-trail": VIDEO_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
 
 KARAOKE_PARAMS = [
     p("tempo", "Tempo (bpm)", KARAOKE, 30, 300, 1, (100, 180, 1),
@@ -220,7 +226,7 @@ KARAOKE_PARAMS = [
       "How far the lyrics run ahead of the sound, to make up for the delay before the picture reaches the projector."),
 ]
 
-# What each task does: in the overview (i), and above the settings in the (i) beside the effect name in Effect settings.
+# What each task does: in the overview (i), and above the settings in the (i) beside the effect name in Visual settings.
 TASK_INFO = {
     "feed": "The plain camera picture, without any effect.",
     "trail": "The person leaves a trail behind that fades out: frozen copies, thin outlines, swirling liquid colour, or a soft echo.",
@@ -232,8 +238,6 @@ TASK_INFO = {
                "what they hold in front of them, such as a guitar, a microphone or a bag, normally stays visible.",
     "body-swap": "Cut-outs in the shape of the person slide sideways over them, filled with the room beside them, and the "
                  "person repeats or slides out of their own outline. Upright sections of the body break loose. Two people can end up in each other's outline.",
-    "singer": "Chimera, a simulated throat, sings a song: the lyrics scroll in the middle and its head sings in the corner, over a video. "
-              "The sound comes from the Pi. A preview is silent.",
     "mosh": "Datamoshing on the whole picture. Everything that moves smears, and the picture resets every 20 seconds.",
     "echo": "Everything that moves leaves a soft, see-through echo behind it. Still things stay sharp.",
     "personface": "Draws boxes around people and faces.",
@@ -249,7 +253,6 @@ TASK_INFO = {
 
 # What the options are about, in one line, for the overview (i). Tasks without options are left out.
 OPTIONS_BRIEF = {
-    "singer": "song, voice, what you see of the singer, the video behind it, and how loud it all is.",
     "trail": "which of the four styles, its colour, how often, how long, how see-through, and how it fades.",
     "video-trail": "which video plays, its sound, and everything Trail has.",
     "blocked": "white or red, TV noise on or off, and how blurred it is.",
@@ -260,6 +263,8 @@ OPTIONS_BRIEF = {
 
 # (i) texts for the options that aren't numbers.
 OPTION_INFO = {
+    "singer": "Chimera, a simulated throat, sings a song as a layer on top of the visuals: the lyrics scroll in the middle and it sings "
+              "in the corner. It goes on singing when the effect below changes. The sound comes from the Pi, or from this page.",
     "look": "Old VHS tape look on top of whatever is running, lyrics included. default = normal, heavy = strong. "
             "Changes right away, without restarting the effect. Adds a little delay.",
     "karaoke": "Lyrics and score of Bortom allt on top of whatever is running, with a click track. "

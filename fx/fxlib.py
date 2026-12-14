@@ -20,6 +20,9 @@ import numpy as np                                   # noqa: E402
 
 import aw_seg8_stream as seg                         # noqa: E402
 
+sys.path.insert(0, os.path.join(HERE, "..", "source"))
+import streaming                                     # noqa: E402  (stream-ready versions of the videos)
+
 PERSON = 0         # COCO class id for "person"
 SURE = seg.SCORE_THRESHOLD     # how sure the model must be of a person
 LOWEST = 0.03                  # the same for other things can go down to this (see Live.wants_objects)
@@ -125,31 +128,6 @@ class Ntsc:
             self.proc.wait(timeout=5)
 
 
-def small_copy(path, width, height):
-    """The copy of a video in the size of the camera picture: playing a 1080p original takes more than one of the Pi's four
-    processor cores, next to the effect. If there is none yet, it is made in the background, and for now this is the original."""
-    folder = os.path.join(os.path.dirname(HERE), "cache", "videos")
-    name = os.path.basename(path)
-    small = os.path.join(folder, f"{name}.{int(os.path.getmtime(path))}.{width}x{height}.mp4")
-    if os.path.exists(small):
-        return small
-    os.makedirs(folder, exist_ok=True)
-    for old in os.listdir(folder):                       # copies of videos that were changed or deleted
-        original = os.path.join(os.path.dirname(path), old.rsplit(".", 3)[0])
-        if old.endswith(".mp4") and (original == path or not os.path.exists(original)):
-            os.remove(os.path.join(folder, old))
-    part = small + ".part"
-    if not os.path.exists(part) or time.time() - os.path.getmtime(part) > 30:       # else it is being made
-        # A session of its own, so it is finished also when the effect stops.
-        subprocess.Popen(["nice", "-n", "19", "sh", "-c", 'ffmpeg "$@" && mv "$0" "${0%.part}" || rm -f "$0"', part,
-                          "-nostdin", "-loglevel", "error", "-y", "-i", path, "-map", "0:v:0", "-map", "0:a:0?",
-                          "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},format=yuv420p",
-                          "-fpsmax", "30", "-c:v", "libx264", "-preset", "veryfast", "-tune", "fastdecode", "-crf", "18",
-                          "-c:a", "aac", "-b:a", "192k", "-f", "mp4", part],
-                         stdin=subprocess.DEVNULL, start_new_session=True)
-    return path
-
-
 class VideoLoop:
     """A video file as a looping background: ffmpeg decodes it in real time, scaled and cropped to
     fill width x height, and a thread keeps only the newest frame (get()). With audio=True the sound
@@ -161,7 +139,7 @@ class VideoLoop:
         self.started = False               # is there a picture yet?
         self.shown = None                  # the time of day of the first picture of this pass; None = not there yet
         self.began = 0.0                   # when this pass of the file started
-        self.file = path                   # what is really played: path, or its small copy
+        self.file = None                   # its stream-ready version, once there is one (black until then)
         self.lock = threading.Lock()       # for procs: [video, sound if it is on]
         self.frame = np.zeros((height, width, 3), dtype=np.uint8)
         self.procs = []
@@ -172,8 +150,11 @@ class VideoLoop:
     def _run(self):
         width, height = self.size
         frame_bytes = width * height * 3
+        self.file = streaming.ensure(self.path, lambda text: print(text, flush=True))
+        if self.file is None:
+            print(f"Could not make the stream-ready version of {self.path}", flush=True)
+            return
         while not self.stop.is_set():                  # one pass of the file per loop
-            self.file = small_copy(self.path, width, height)
             video = subprocess.Popen(
                 ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-re", "-i", self.file,
                  "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
@@ -465,6 +446,53 @@ class _Preview(threading.Thread):
                 stop_ffmpeg(ffmpeg)
             except Exception:
                 ffmpeg.kill()
+
+
+SOURCE_URL = "rtsp://127.0.0.1:8554/aw-source"
+SOURCE_ON = os.path.join(RUN, "source.what")     # vis writes it while the Source box plays a YouTube stream or a video
+
+
+class SourceStream:
+    """The Source box's picture (/aw-source), read in the background, so that an effect can lie over it.
+    No Hailo looks at it: the person still comes from the camera. get() -> a copy of the newest frame, or None while
+    no source plays (or it has not started yet)."""
+
+    def __init__(self, width, height):
+        self.size, self.frame, self.proc, self.stopped = (width, height), None, None, False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def get(self):
+        frame = self.frame
+        return None if frame is None else frame.copy()
+
+    def _run(self):
+        width, height = self.size
+        size = width * height * 3
+        while not self.stopped:
+            if not os.path.exists(SOURCE_ON):
+                self.frame = None
+                time.sleep(1)
+                continue
+            self.proc = subprocess.Popen(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp",
+                 "-fflags", "nobuffer", "-flags", "low_delay", "-i", SOURCE_URL,
+                 "-vf", f"scale={width}:{height}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            while not self.stopped and os.path.exists(SOURCE_ON):
+                data = self.proc.stdout.read(size)
+                if len(data) < size:
+                    break
+                self.frame = np.frombuffer(data, np.uint8).reshape(height, width, 3)
+            self.frame = None
+            self.proc.kill()
+            self.proc.wait()
+            if not self.stopped:
+                time.sleep(1)
+
+    def close(self):
+        self.stopped = True
+        if self.proc is not None:
+            self.proc.kill()
 
 
 def stop_ffmpeg(proc):

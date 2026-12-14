@@ -46,7 +46,6 @@ TASKS = {
     "mosh-person":     ("Mosh person / background", "Effects", {"settings"}),
     "body-swap":       ("Body swap", "Effects", {"settings"}),
     "blocked":         ("Blocked", "Effects", {"settings"}),
-    "singer":          ("Singer", "Effects", {"settings"}),
     "mosh":            ("Mosh", "Effects", set()),
     "echo":            ("Echo", "Effects", set()),
     "personface":      ("Person + face", "Hailo", set()),
@@ -63,11 +62,12 @@ TASKS = {
 # effects share one Hailo model and one stream, so the running one can make the preview of another, or change into it
 # without a restart (vis switch).
 PERSON = {"trail", "video-trail", "mosh-person", "body-swap", "blocked"}
-NO_HAILO = {"feed", "mosh", "echo", "singer"}
+NO_HAILO = {"feed", "mosh", "echo"}
 STREAMS = {}   # task -> stream path, read from vis list
 
 state = {"busy": None, "log": []}
 last_song = []   # the karaoke settings the song was last started with from here
+last_singer = []   # the singer's settings, as last given from here
 last_preview = []   # [task, settings] of the preview last asked for here
 lock = threading.Lock()
 
@@ -99,10 +99,13 @@ def status():
     running = re.findall(r"^running\s+(\S+)", out, re.M)
     look = re.search(r"^VHS look (\S+) on (\S+)", out, re.M)
     karaoke = re.search(r"^karaoke on (\S+)", out, re.M)
+    singer = re.search(r"^singer on (\S+)", out, re.M)
+    source = re.search(r"^source (youtube|video) (.+) -> ", out, re.M)
     preview = re.search(r"^preview of (\S+) -> \S+/(\S+)", out, re.M)
     area = re.search(r"^mosh-person area: (\w+)", out, re.M)
     return {"running": running, "area": area.group(1) if area else None, "preview": {"task": preview.group(1), "stream": preview.group(2)} if preview else None,
-            "karaokeOn": karaoke.group(1) if karaoke else None, "projector": "projector window open" in out,
+            "karaokeOn": karaoke.group(1) if karaoke else None, "singerOn": singer.group(1) if singer else None,
+            "source": {"kind": source.group(1), "what": source.group(2)} if source else None, "projector": "projector window open" in out,
             "look": look.group(1) if look else "off", "lookOn": look.group(2) if look else None}
 
 
@@ -125,6 +128,10 @@ def streams_up(now):
     wanted = {STREAMS.get(t): t for t in now["running"]}
     if now["karaokeOn"]:
         wanted["aw-karaoke"] = "karaoke"
+    if now["singerOn"]:
+        wanted["aw-singer"] = "singer"
+    if now["source"]:
+        wanted["aw-source"] = "source"
     if now["lookOn"]:
         wanted["aw-vhs"] = "vhs"
     if now["preview"]:
@@ -143,10 +150,10 @@ def streams_up(now):
 
 
 def outdated(now):
-    """Did the running person effect or Singer start before its scripts were last changed? Then it doesn't know the new
+    """Did the running person effect start before its scripts were last changed? Then it doesn't know the new
     settings, and has to be restarted once."""
-    effect = next((t for t in now["running"] if t in PERSON or t == "singer"), None)
-    scripts = [Path.home() / "karaoke/stream.py"] if effect == "singer" else (Path(VIS).parent / "fx").glob("*.py")
+    effect = next((t for t in now["running"] if t in PERSON), None)
+    scripts = (Path(VIS).parent / "fx").glob("*.py")
     try:
         return bool(effect) and (Path(VIS).parent / "run" / f"{effect}.pid").stat().st_mtime < max(
             f.stat().st_mtime for f in scripts)
@@ -208,6 +215,32 @@ def song_words(req):
     return setting_words(params.KARAOKE_PARAMS, req)
 
 
+def singer_words(req):
+    """All the singer's settings as name=value words; empty ones get their default."""
+    return [f"{q['key']}={params.check(q, str(req.get(q['key']) or params.default_of(q)))}" for q in params.SINGER_PARAMS]
+
+
+def singer_step(req):
+    """Put the singer as the page has it: on or off, with these settings. True if something changed."""
+    if not isinstance(req, dict):
+        return False
+    words, on = singer_words(req), status()["singerOn"]
+    if req.get("on") and not on:
+        log("> singer on " + " ".join(words))
+        log(vis("singer", "on", *words))
+    elif req.get("on") and words != last_singer:
+        log("> singer " + " ".join(words))
+        if not confirmed("singer", lambda: vis("singer", *words)):
+            log("Error: the singer has not confirmed the change")
+    elif not req.get("on") and on:
+        log("> singer off")
+        log(vis("singer", "off"))
+    else:
+        return False
+    last_singer[:] = words if req.get("on") else []
+    return True
+
+
 def apply_changes(task, words, req, old=None):
     """Start pressed on what is already running: apply what is different, without restarting the effect.
     old: the person effect that runs now, when it has to change into task."""
@@ -235,6 +268,7 @@ def apply_changes(task, words, req, old=None):
         log(vis("karaoke", *(["on", *song] if kar.get("on") else ["off"])))
         last_song[:] = song
         did = True
+    did = singer_step(req.get("singer")) or did
     look = look_word(req)
     if look != (now["look"] if now["lookOn"] == task else "off"):
         log(f"> vhs {look}")
@@ -337,14 +371,18 @@ class Handler(BaseHTTPRequestHandler):
                 "settings": {t: [params.for_page(q) for q in group] for t, group in params.SETTINGS.items()},
                 "sets": params.SETS,
                 "karaoke": [params.for_page(q) for q in params.KARAOKE_PARAMS],
+                "singer": [params.for_page(q) for q in params.SINGER_PARAMS],
+                "videos": [v for v in params.video_choices()["VIDEO"] if v != "newest"],
+                "youtube": params.YOUTUBE,
                 "info": params.OPTION_INFO,
             })
         elif self.path == "/api/video-sound":   # Video trail with the sound from this page: which video, and when it started by the Pi's clock
             self._send(200, {"sound": video_sound(), "time": time.time() * 1000})
         elif self.path == "/api/state":
             now, health = status(), monitor.get()
-            if karaoke and "singer" in now["running"]:      # its picture comes from a browser, not from an ffmpeg the monitor can count
+            if karaoke and now["singerOn"]:      # its picture comes from a browser, not from an ffmpeg the monitor can count
                 health = {**health, "fps": {**health["fps"], "singer": karaoke.show["report"].get("fps")}}
+                now["singing"] = "playing" if karaoke.show["playing"] else "paused" if karaoke.show["paused"] else "ready"
             self._send(200, {**now, "up": streams_up(now), "outdated": outdated(now), "busy": state["busy"], "log": state["log"], "monitor": health, "errors": monitor.errors.latest(3), "terminal": terminal.latest(80)})
         else:
             self._send(404, {"error": "not found"})
@@ -388,6 +426,7 @@ class Handler(BaseHTTPRequestHandler):
                     vis("hide")
                 log(vis("show" if show else "start", task, *words))
                 last_song[:] = song_words(req["karaoke"]) if (req.get("karaoke") or {}).get("on") else []
+                singer_step(req.get("singer"))
             ok = run_action(f"Starting {TASKS[task][0]}", start)
         elif self.path == "/api/stop":
             what = req.get("what", "effects")
@@ -403,6 +442,8 @@ class Handler(BaseHTTPRequestHandler):
                     log(vis("karaoke", "off"))
                 if what == "all" and before["lookOn"] == "feed":
                     log(vis("vhs", "off"))
+                if what == "all" and before["singerOn"]:
+                    log(vis("singer", "off"))
                 if before["projector"] and before["running"] not in ([], ["feed"]) and "feed" in before["running"]:
                     log(vis("show", "feed"))      # back to the camera, not a frozen picture
             ok = run_action("Stopping", stop)
@@ -424,6 +465,7 @@ class Handler(BaseHTTPRequestHandler):
                     log(f"> {'show' if show else 'start'} feed {' '.join(words)}")
                     log(vis("show" if show else "start", "feed", *words))
                     last_song[:] = song_words(req["karaoke"]) if (req.get("karaoke") or {}).get("on") else []
+                    singer_step(req.get("singer"))
             ok = run_action("Camera on" if req.get("on") else "Camera off", camera)
         elif self.path == "/api/change":   # live: change the running effect; preview: any effect, only in the second picture
             task, mode = req.get("task"), req.get("mode")
@@ -450,6 +492,33 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/again":   # play the video of Video trail from the start
             done = confirmed("video-trail", lambda: log(vis("set", f"turn={int(time.time())}"))) if "video-trail" in status()["running"] else False
             return self._send(200, {"ok": done, "applied": done})
+        elif self.path == "/api/source":   # the Source box: the camera, a YouTube stream or a saved video
+            kind, sound = req.get("kind"), "on" if req.get("sound") else "off"
+            if kind == "youtube":
+                what = str(req.get("link") or "").strip()
+                if not re.fullmatch(r"https://(www\.|m\.)?(youtube\.com/(watch\?\S+|live/\S+)|youtu\.be/\S+)", what):
+                    return self._send(400, {"error": "That is not a YouTube link"})
+                what = re.sub(r"&(list|index|start_radio|pp)=[^&]*", "", what)        # only the video, not the playlist
+            elif kind == "video":
+                what = req.get("video")
+                if what not in params.video_choices()["VIDEO"] or what == "newest":
+                    return self._send(400, {"error": "unknown video"})
+            elif kind != "camera":
+                return self._send(400, {"error": "bad source"})
+            output = "pc" if req.get("output") == "pc" else "pi"
+            delay = min(max(int(req.get("delay") or 300), 0), 1500)
+            words = ["off"] if kind == "camera" else [kind, what, f"sound={sound}", f"output={output}", f"delay={delay}"]
+            name = "Back to the camera" if kind == "camera" else "Starting the YouTube stream" if kind == "youtube" else "Starting the video"
+            ok = run_action(name, lambda: (log("> source " + " ".join(words)), log(vis("source", *words))))
+        elif self.path == "/api/singer":   # the Singer box: on, off, or other settings while it sings
+            try:
+                singer_words(req)
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            on = status()["singerOn"]
+            if req.get("on") and on:              # only settings: the singer says when it uses them
+                return self._send(200, {"ok": True, "applied": singer_step(req) or True})
+            ok = run_action("Starting the singer" if req.get("on") else "Stopping the singer", lambda: singer_step(req))
         elif self.path == "/api/look":   # on what is running, without restarting it
             try:
                 look = look_word(req)
