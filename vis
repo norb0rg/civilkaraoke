@@ -12,15 +12,15 @@
 #                            mosh-person also takes settings: area=person|inside|background quality=12 repeat=6 ...
 #                            body-swap too: where=outside|inside shortest=1.5 longest=5 normal=30 glide=70 shift=100 back=3 layers=3 layer_size=25
 #                            trail too: style=copies|lines|liquid|echo color=rgb|magenta|real line_color=white|rgb|magenta echo_color=real|rgb|magenta every=0.3 line_every=0.8 life=6 length=1 opacity=75 fade=50 tint=60 flow=50
-#                            video-trail too: the same as trail, and video=<file in ~/Videos>|newest sound=on|off output=pi|pc (pc = the open dashboard plays it) delay=400 (ms the sound waits for the picture)
 #                            blocked too: color=white|red noise=on|off noise_level=50 blur=10 pixels=26 pixel_strength=100 detail=110 brightness=70 edge=2 glow=100 grid=50 confidence=3
 #                            (mosh-background is short for: mosh-person area=background)
 #                            karaoke = also start the karaoke on it (any task); takes tempo= intro= lead=
 #   vis source youtube <link> | video <file in ~/Videos> [sound=on|off] [output=pi|pc] [delay=300] | off
+#                            vis source pause|play|restart   a saved video: pause it, go on, or from the start
 #                            a YouTube stream or a saved video instead of the camera, as the picture when no effect runs
 #                            (~/vision/source/source.py -> /aw-source). Trail lies over it (the person from the camera); other effects use the camera. off = the camera
 #   vis singer on|off|play|pause|restart [name=value ...]
-#                            Chimera sings, as a layer on whatever runs, also the plain camera (~/karaoke/stream.py). It stays on when
+#                            Chimera sings, as a layer on whatever runs, also the plain camera (chimera/stream.py). It stays on when
 #                            the effect below changes. "on" loads the song and shows its text; play = sing, or go on after a pause;
 #                            restart = from the start. name=value alone changes it while it is on:
 #                            song=agony voice=male|female|child ring=off|on view=head|body|flat back=visuals|none|<file in ~/Videos>
@@ -28,7 +28,7 @@
 #   vis karaoke on|off [tempo=100] [intro=35] [lead=0.5]
 #                            lyrics + click track on whatever is running, without restarting it
 #                            (the song starts from the beginning; lead = s the lyrics run ahead of the sound)
-#                            The person effects (trail, video-trail, mosh-person, body-swap, blocked) change into each other
+#                            The person effects (trail, mosh-person, body-swap, blocked) change into each other
 #                            without a restart; every other change of effect restarts the picture
 #   vis switch <task> [name=value ...]
 #                            only that change, between two person effects: the karaoke and the look stay as they are
@@ -40,6 +40,8 @@
 #                            vis start <task> from-preview = keep that one and stop the old one
 #   vis show [task] [look]   show a stream full screen on the projector (HDMI); default: the running effect
 #   vis hide                 close the projector window
+#   vis layout full|camera   the projector with a Source video: full = the video whole, the 4:3 camera layer in the middle;
+#                            camera = a 4:3 picture, the video filling it (docs/stage-plan.md)
 #   vis log <task>           last lines of a task's log
 #
 # Logs go to ~/vision/logs/<task>.log, process ids to ~/vision/run/<task>.pid.
@@ -52,7 +54,7 @@ HOST=192.168.1.18
 mkdir -p "$RUN" "$LOGS"
 
 # Karaoke, the singer and the VHS look are separate steps after a task, not tasks themselves:
-#   task's stream -> karaoke/karaoke_stream.py -> /aw-karaoke -> ~/karaoke/stream.py -> /aw-singer -> fx/vhs.py -> /aw-vhs   (each one optional)
+#   task's stream -> karaoke/karaoke_stream.py -> /aw-karaoke -> chimera/stream.py -> /aw-singer -> fx/vhs.py -> /aw-vhs   (each one optional)
 # The singer is not stopped with its task: it is moved to the next one (follow_singer), so the song goes on.
 # run/<step>.src says which task the step is on, run/vhs.look which look. They stop together with their task.
 
@@ -73,11 +75,10 @@ declare -A T=(
   [echo]="aw-echo|$V/fx/ntsc_echo.sh"
   [mosh-person]="aw-person|$PY $V/fx/ntsc_mosh_seg.py"
   [trail]="aw-person|$PY $V/fx/snapshot_trail.py"
-  [video-trail]="aw-person|$PY $V/fx/video_trail.py"
   [body-swap]="aw-person|$PY $V/fx/body_swap.py"
   [blocked]="aw-person|$PY $V/fx/blocked.py"
 )
-ORDER="feed personface track pose detect seg seg8 classify depth lowlight mosh echo mosh-person trail video-trail body-swap blocked"
+ORDER="feed personface track pose detect seg seg8 classify depth lowlight mosh echo mosh-person trail body-swap blocked"
 
 path_of() { echo "${T[$1]%%|*}"; }
 cmd_of()  { echo "${T[$1]#*|}"; }
@@ -88,13 +89,17 @@ step_on() { running "$1" && cat "$RUN/$1.src"; }   # the task that step (karaoke
 on()      { [ "$(step_on "$1")" = "$2" ]; }        # is this step on this task?
 lyrics_path() { if on karaoke "$1"; then echo aw-karaoke; else path_of "$1"; fi; }   # the task, before the singer
 singer_path() { if on singer "$1"; then echo aw-singer; else lyrics_path "$1"; fi; }  # before the look
+# What Chimera plays behind itself: the visuals below it; while a Source video plays, nothing (black): then the stage lays
+# Chimera over the video and the effect itself, black as see-through (stage/stage.py, GLOW).
+singer_below() { if running source; then echo ""; else lyrics_path "$1"; fi; }
 out_path()    { if on vhs "$1"; then echo aw-vhs; else singer_path "$1"; fi; }       # what to watch for a task
 source_up() {   # the source's stream is there: with no effect running it is the picture, so the steps follow it. $1: VHS look
+  if running singer; then follow_singer "$(cat "$RUN/singer.src")"; fi    # Chimera now on black, laid over the video
   if [ "$(current)" = source ]; then
     follow_singer source
     if [ -n "$1" ]; then start_look source "$1" >/dev/null; fi
-    if running projector; then project source; fi
   fi
+  if running projector; then project "$(current)" >/dev/null; fi   # the stage plays the Source under the effect
 }
 base_of() {   # feed -> the source, when a YouTube stream or video plays instead of the camera
   if [ "$1" = feed ] && running source; then echo source; else echo "$1"; fi
@@ -116,13 +121,13 @@ looks() { (cd "$V/fx/presets" && ls -- *.json | sed 's/\.json//' | tr '\n' ' ');
 # What can run next to each other for a preview: only one program can use the Hailo. The person effects all use the
 # same Hailo model and stream, so the running one can work out the picture of another one too, or change into it
 # without a restart (fxlib.Live).
-person() { case "$1" in trail|video-trail|mosh-person|body-swap|blocked) true ;; *) false ;; esac; }
+person() { case "$1" in trail|mosh-person|body-swap|blocked) true ;; *) false ;; esac; }
 hailo()  { case "$1" in feed|mosh|echo) false ;; *) true ;; esac; }
 previewing() { running preview && cat "$RUN/preview.src"; }   # the task that runs as a preview of its own, if any
 
 live_task() {   # the running effect, if its settings can change while it runs
   local t; t=$(current)
-  case "$t" in mosh-person|trail|video-trail|body-swap|blocked) echo "$t" ;; *) return 1 ;; esac
+  case "$t" in mosh-person|trail|body-swap|blocked) echo "$t" ;; *) return 1 ;; esac
 }
 note_area() {   # words: remember which area mosh-person was told to mosh, for vis status
   local word; for word in "$@"; do case "$word" in area=person|area=inside|area=background) echo "${word#*=}" > "$RUN/mosh-person.area" ;; esac; done
@@ -205,14 +210,7 @@ preview() {   # task name=value ...: run it next to what is running, for a look;
   fi
   stop_task preview >/dev/null
   need_feed
-  export VIDEO_SET=""
-  for word in "$@"; do
-    case "$task $word" in
-      "video-trail "*) VIDEO_SET+="$word"$'\n' ;;
-      *) settings="$settings $word" ;;
-    esac
-  done
-  VIDEO_SET+="sound=off"
+  for word in "$@"; do settings="$settings $word"; done
   FX_SET=$settings setsid bash -c "exec $(cmd_of "$task")" >"$LOGS/preview.log" 2>&1 < /dev/null &
   echo $! > "$RUN/preview.pid"; echo "$task" > "$RUN/preview.src"
   if wait_stream "$(path_of "$task")" 40 preview; then
@@ -266,17 +264,17 @@ set_steps() {   # task on|off|keep look|off: put the karaoke and the look on a r
 follow_singer() {   # task: the singer, if it is on, now lies on this task's picture
   running singer || return 0
   set -- "$(base_of "$1")"
-  [ "$(cat "$RUN/singer.src")" = "$1" ] && [ "$(cat "$RUN/singer.below" 2>/dev/null)" = "$(lyrics_path "$1")" ] && return 0
-  echo "$1" > "$RUN/singer.src"; lyrics_path "$1" > "$RUN/singer.below"
-  write_live singer "below=$(lyrics_path "$1")"
+  [ "$(cat "$RUN/singer.src")" = "$1" ] && [ "$(cat "$RUN/singer.below" 2>/dev/null)" = "$(singer_below "$1")" ] && return 0
+  echo "$1" > "$RUN/singer.src"; singer_below "$1" > "$RUN/singer.below"
+  write_live singer "below=$(singer_below "$1")"
 }
 
 start_singer() {   # task name=value ...: start the singer on a running task
   stop_task singer >/dev/null
   local word set=""
   for word in "${@:2}"; do set+="$word"$'\n'; done      # one per line: they can have spaces
-  echo "$1" > "$RUN/singer.src"; lyrics_path "$1" > "$RUN/singer.below"; rm -f "${RUN:?}/live.singer"
-  SINGER_SET=$set SINGER_BELOW=$(lyrics_path "$1") setsid "$PY" "$HOME/karaoke/stream.py" >"$LOGS/singer.log" 2>&1 < /dev/null &
+  echo "$1" > "$RUN/singer.src"; singer_below "$1" > "$RUN/singer.below"; rm -f "${RUN:?}/live.singer"
+  SINGER_SET=$set SINGER_BELOW=$(singer_below "$1") setsid "$PY" "$V/chimera/stream.py" >"$LOGS/singer.log" 2>&1 < /dev/null &
   echo $! > "$RUN/singer.pid"
   if wait_stream aw-singer 40 singer; then echo "Singer on $1 -> http://$HOST:8889/aw-singer"
   else echo "The singer did not start, see: vis log singer"; tail -5 "$LOGS/singer.log"; stop_task singer >/dev/null; return 1; fi
@@ -296,21 +294,34 @@ reproject() {   # the karaoke or the look changed: point the open projector wind
   if [ "$t" = "$1" ]; then project "$t"; fi
 }
 
-project() {   # task -> full screen on HDMI, with the karaoke and VHS look if they are on
-  # The old window stays, with its last picture, until the new one has opened on top of it; so the desktop never shows.
+stage_video() {   # what the stage plays under the camera layer: the Source's sharp version, or nothing
+  running source || return 0
+  local what; what=$(cat "$RUN/source.what")
+  case "$what" in
+    "video "*) local name=${what#video }; echo "$HOME/Videos/streaming/${name%.*}.hevc" ;;   # source/streaming.py
+    "youtube "*) echo "rtsp://127.0.0.1:8554/aw-source" ;;
+  esac
+}
+
+project() {   # task -> the projector (HDMI): the stage window (stage/stage.py), with the karaoke and VHS look if they are on
+  # The stage stays open and follows run/stage.{video,layer,layout}: changing what it shows needs no new window.
   set -- "$(base_of "$1")"
-  local path old new; path=$(out_path "$1")
-  old=$(pgrep -f "^ffplay .*vis-projector")
-  WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) SDL_VIDEODRIVER=wayland \
-    setsid ffplay -hide_banner -loglevel error -fs -window_title vis-projector \
-      -fflags nobuffer -flags low_delay -framedrop -rtsp_transport tcp \
-      "rtsp://127.0.0.1:8554/$path" >"$LOGS/projector.log" 2>&1 < /dev/null &
-  new=$!; echo $new > "$RUN/projector.pid"; echo "$1" > "$RUN/projector.src"
-  if [ -n "$old" ]; then    # in the background; plenty of time, because the old window is covered as soon as the new one shows
-    # shellcheck disable=SC2086
-    setsid bash -c "sleep 10; kill -0 $new && kill $(echo $old)" >/dev/null 2>&1 < /dev/null &
+  local path; path=$(out_path "$1")
+  if running source; then                       # the sharp video, the effect on it, and Chimera on top as its own layer
+    path=$(lyrics_path "$1")
+    if running singer; then echo "rtsp://127.0.0.1:8554/aw-singer" > "$RUN/stage.chimera"; else : > "$RUN/stage.chimera"; fi
+  else : > "$RUN/stage.chimera"; fi
+  if [ "$path" = aw-source ]; then : > "$RUN/stage.layer"      # the Source alone: its sharp version is the whole picture
+  else echo "rtsp://127.0.0.1:8554/$path" > "$RUN/stage.layer"; fi
+  stage_video > "$RUN/stage.video"
+  echo "$1" > "$RUN/projector.src"
+  if ! running projector; then
+    pkill -f "^ffplay .*vis-projector" 2>/dev/null           # the window from before the stage
+    WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) \
+      setsid "$PY" "$V/stage/stage.py" >"$LOGS/projector.log" 2>&1 < /dev/null &
+    echo $! > "$RUN/projector.pid"
   fi
-  echo "Showing /$path on the projector (press q on the Pi, or: vis hide)"
+  echo "Showing /$path on the projector$( [ -s "$RUN/stage.video" ] && echo ", over $(basename "$(cat "$RUN/stage.video")")") (vis hide closes it)"
 }
 
 if [ "$2" = mosh-background ]; then       # old name
@@ -334,7 +345,6 @@ case "$1" in
     echo "  (trail bg_trail grow feather cycle reset_fade keyint repeat quality corrupt block fade bg_fade glitch heal_scramble)"
     echo "body-swap: where=outside|inside shortest=1.5 longest=5 normal=30 glide=70 shift=100 back=3 layers=3 layer_size=25"
     echo "trail: style=copies|lines|liquid|echo color=rgb|magenta|real line_color=white|rgb|magenta echo_color=real|rgb|magenta every=0.3 line_every=0.8 life=6 length=1 opacity=75 fade=50 tint=60 flow=50"
-    echo "video-trail: the same as trail, and video=(file in ~/Videos)|newest sound=on|off output=pi|pc delay=400"
     echo "Source: the camera by default. vis source youtube <link> | video <file> [sound=on|off] [output=pi|pc] [delay=300] | off"
     echo "Singer: off by default, a layer on every task, which stays when the task changes."
     echo "  vis singer on|off         on = the song loaded, its text on screen; then: vis singer play|pause|restart"
@@ -349,19 +359,17 @@ case "$1" in
       for t in $ORDER; do [ "$t" != feed ] && stop_task "$t"; done
     fi
     known "$task"
-    FX_SET=""; keep=no; export VIDEO_SET=""      # one setting per line, because they can have spaces
+    FX_SET=""; keep=no
     unset KARAOKE_TEMPO KARAOKE_LEAD KARAOKE_INTRO
     for word in "$@"; do
       case "$word" in
         karaoke) karaoke=on ;;
         from-preview) keep=yes ;;            # it runs as a preview: keep it, with the settings it has there
-        magenta) [ "$task" = video-trail ] || { echo "magenta is for video-trail"; exit 1; }; VIDEO_SET+="color=magenta"$'\n' ;;
         tempo=*|lead=*|intro=*) karaoke_word "$word" ;;
         ntsc=off) look=off ;;
         *=*) case "$task" in
                trail|mosh-person|body-swap|blocked) FX_SET="$FX_SET $word" ;;
-               video-trail) VIDEO_SET+="$word"$'\n' ;;
-               *) echo "$task has no settings to change ('$word'); trail, video-trail, mosh-person, body-swap and blocked do"; exit 1 ;;
+               *) echo "$task has no settings to change ('$word'); trail, mosh-person, body-swap and blocked do"; exit 1 ;;
              esac ;;
         *) look=$(look_name "$word") || { echo "Unknown word '$word'. Use ntsc, a look ($(looks)) or name=value"; exit 1; } ;;
       esac
@@ -369,9 +377,7 @@ case "$1" in
     export FX_SET
     # shellcheck disable=SC2086
     if [ "$task" = mosh-person ]; then note_area area=person $FX_SET; fi
-    if [ $karaoke = on ]; then VIDEO_SET+="sound=off"; fi   # video-trail: no video sound under the click track
-    # video-trail starts anew, because as a preview it has no sound.
-    if [ $keep = yes ] && [ "$(previewing)" = "$task" ] && [ -f "$RUN/preview.ready" ] && [ "$task" != video-trail ]; then
+    if [ $keep = yes ] && [ "$(previewing)" = "$task" ] && [ -f "$RUN/preview.ready" ]; then
       mv "$RUN/preview.pid" "$RUN/$task.pid"; mv "$LOGS/preview.log" "$LOGS/$task.log"; rm -f "$RUN"/preview.*
       ok=0; set_steps "$task" $karaoke "$look" || ok=1
       if running projector; then project "$task"; fi         # first the new picture, then the old effect goes
@@ -383,7 +389,6 @@ case "$1" in
     if person "$now" && person "$task" && [ "$now" != "$task" ] && ! outdated "$now"; then
       # shellcheck disable=SC2206
       words=($FX_SET)
-      if [ "$task" = video-trail ] && [ -n "$VIDEO_SET" ]; then mapfile -t words <<< "${VIDEO_SET%$'\n'}"; fi
       become "$now" "$task" "${words[@]}" || exit 1
       stop_task preview >/dev/null
       had=off; if on vhs "$task"; then had=$(cat "$RUN/vhs.look"); fi
@@ -432,12 +437,12 @@ case "$1" in
     ;;
   switch)
     known "$2"; now=$(current)
-    person "$now" && person "$2" || { echo "Only these can change into each other: trail, video-trail, mosh-person, body-swap, blocked"; exit 1; }
+    person "$now" && person "$2" || { echo "Only these can change into each other: trail, mosh-person, body-swap, blocked"; exit 1; }
     if [ "$now" = "$2" ]; then "$0" set "${@:3}"; else become "$now" "$2" "${@:3}"; fi
     ;;
   set)
     shift
-    task=$(live_task) || { echo "Nothing is running that can change its settings (trail, mosh-person, body-swap, blocked, video-trail; the singer: vis singer name=value)"; exit 1; }
+    task=$(live_task) || { echo "Nothing is running that can change its settings (trail, mosh-person, body-swap, blocked; the singer: vis singer name=value)"; exit 1; }
     [ $# -gt 0 ] || { echo "Use: vis set name=value ..."; exit 1; }
     write_live set "$@"; [ "$task" = mosh-person ] && note_area "$@"; echo "$task: $*"
     ;;
@@ -464,14 +469,20 @@ case "$1" in
   source)
     shift; kind=$1
     case "$kind" in
+      pause|play|restart)                               # a saved video: source.py and the stage follow run/source.control
+        running source && grep -q '^video ' "$RUN/source.what" || { echo "No saved video is playing"; exit 1; }
+        echo "$kind" > "$RUN/source.control"
+        case "$kind" in pause) echo "Source: paused" ;; play) echo "Source: playing" ;; restart) echo "Source: from the start" ;; esac
+        exit 0 ;;
       off)
         running source || { echo "The camera is the source already"; exit 0; }
         look=""; if on vhs source; then look=$(cat "$RUN/vhs.look"); fi
         stop_task source >/dev/null; rm -f "${RUN:?}/source.what"; echo "Source: the camera"
         need_feed
-        if running singer && [ "$(step_on singer)" = source ]; then follow_singer feed; fi
+        if running singer && [ "$(step_on singer)" = source ]; then follow_singer feed
+        elif running singer; then follow_singer "$(cat "$RUN/singer.src")"; fi    # the visuals behind Chimera again
         if [ -n "$look" ] && [ "$(current)" = feed ]; then start_look feed "$look" >/dev/null; fi
-        if running projector && [ "$(cat "$RUN/projector.src")" = source ]; then project feed; fi
+        if running projector; then project "$(current)" >/dev/null; fi      # the stage without the Source video
         exit 0 ;;
       youtube|video) [ -n "$2" ] || { echo "Use: vis source youtube <link> | video <file in ~/Videos> [sound=on|off] [output=pi|pc] [delay=300]"; exit 1; } ;;
       "") if running source; then echo "Source: $(cat "$RUN/source.what")"; else echo "Source: the camera"; fi; exit 0 ;;
@@ -558,6 +569,12 @@ case "$1" in
     project "$task"
     ;;
   hide) stop_task projector ;;
+  layout)   # how the stage arranges the Source video and the camera layer
+    case "$2" in
+      full|camera) echo "$2" > "$RUN/stage.layout"; echo "Projector layout: $2" ;;
+      "") echo "Projector layout: $(cat "$RUN/stage.layout" 2>/dev/null || echo full)" ;;
+      *) echo "Use: vis layout full|camera"; exit 1 ;;
+    esac ;;
   log)  [ "$2" = vhs ] || [ "$2" = karaoke ] || [ "$2" = singer ] || [ "$2" = source ] || [ "$2" = preview ] || known "$2"; tail -n "${3:-30}" "$LOGS/$2.log" ;;
-  *)    sed -n '2,44p' "$0"; exit 1 ;;
+  *)    sed -n '2,46p' "$0"; exit 1 ;;
 esac

@@ -25,8 +25,8 @@ import params
 from monitor import Monitor
 from terminal import Tee, Terminal
 
-# The karaoke tab is a project of its own (~/karaoke). Without it, the rest of the dashboard works as before.
-sys.path.append(str(Path.home() / "karaoke"))
+# Chimera (its tab and the Chimera box) lives in ../chimera. Without it, the rest of the dashboard works as before.
+sys.path.append(str(Path(__file__).resolve().parent.parent / "chimera"))   # Chimera (moved from ~/karaoke)
 try:
     import player as karaoke
 except ImportError as e:
@@ -42,7 +42,6 @@ PAGE = Path(__file__).with_name("index.html")
 TASKS = {
     "feed":            ("Camera feed", "Camera", set()),
     "trail":           ("Trail", "Effects", {"settings"}),
-    "video-trail":     ("Video trail", "Effects", {"settings"}),
     "mosh-person":     ("Mosh person / background", "Effects", {"settings"}),
     "body-swap":       ("Body swap", "Effects", {"settings"}),
     "blocked":         ("Blocked", "Effects", {"settings"}),
@@ -61,7 +60,7 @@ TASKS = {
 # What can be previewed next to what (the same rules as in vis): only one program can use the Hailo, but the person
 # effects share one Hailo model and one stream, so the running one can make the preview of another, or change into it
 # without a restart (vis switch).
-PERSON = {"trail", "video-trail", "mosh-person", "body-swap", "blocked"}
+PERSON = {"trail", "mosh-person", "body-swap", "blocked"}
 NO_HAILO = {"feed", "mosh", "echo"}
 STREAMS = {}   # task -> stream path, read from vis list
 
@@ -105,8 +104,16 @@ def status():
     area = re.search(r"^mosh-person area: (\w+)", out, re.M)
     return {"running": running, "area": area.group(1) if area else None, "preview": {"task": preview.group(1), "stream": preview.group(2)} if preview else None,
             "karaokeOn": karaoke.group(1) if karaoke else None, "singerOn": singer.group(1) if singer else None,
-            "source": {"kind": source.group(1), "what": source.group(2)} if source else None, "projector": "projector window open" in out,
+            "source": {"kind": source.group(1), "what": source.group(2), "paused": source_paused()} if source else None, "projector": "projector window open" in out,
             "look": look.group(1) if look else "off", "lookOn": look.group(2) if look else None}
+
+
+def source_paused():
+    """Is the saved video paused (vis source pause)?"""
+    try:
+        return (Path(VIS).parent / "run/source.control").read_text().strip() == "pause"
+    except OSError:
+        return False
 
 
 def stream_up(path):
@@ -201,16 +208,6 @@ def live_words(task, req):
     return []
 
 
-def video_sound():
-    """What Video trail wrote for the page that plays its sound (video_trail.py), or None."""
-    try:
-        sound = json.loads((Path(VIS).parent / "run/video.sound").read_text())
-        os.kill(sound["pid"], 0)            # left behind by a program that is gone?
-        return sound
-    except (OSError, ValueError):
-        return None
-
-
 def song_words(req):
     return setting_words(params.KARAOKE_PARAMS, req)
 
@@ -241,14 +238,13 @@ def singer_step(req):
     return True
 
 
+
 def apply_changes(task, words, req, old=None):
     """Start pressed on what is already running: apply what is different, without restarting the effect.
     old: the person effect that runs now, when it has to change into task."""
     now, did = status(), False
     kar = req.get("karaoke") or {}
     if old:
-        if task == "video-trail" and kar.get("on"):
-            words = [*words, "sound=off"]       # no video sound under the click track
         log(f"> switch {task} " + " ".join(words))
         out = vis("switch", task, *words)
         log(out)
@@ -361,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
             karaoke.handle_get(self)
         elif self.path == "/":
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif re.match(r"/stage(\?|$)", self.path):   # the projector's picture with a Source video, for the preview
+            self._send(200, (PAGE.parent / "stage.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
             self._send(200, {
                 "tasks": [{"id": t, "label": l, "group": g, "can": sorted(c), "stream": STREAMS.get(t),
@@ -376,14 +374,13 @@ class Handler(BaseHTTPRequestHandler):
                 "youtube": params.YOUTUBE,
                 "info": params.OPTION_INFO,
             })
-        elif self.path == "/api/video-sound":   # Video trail with the sound from this page: which video, and when it started by the Pi's clock
-            self._send(200, {"sound": video_sound(), "time": time.time() * 1000})
         elif self.path == "/api/state":
             now, health = status(), monitor.get()
             if karaoke and now["singerOn"]:      # its picture comes from a browser, not from an ffmpeg the monitor can count
                 health = {**health, "fps": {**health["fps"], "singer": karaoke.show["report"].get("fps")}}
                 now["singing"] = "playing" if karaoke.show["playing"] else "paused" if karaoke.show["paused"] else "ready"
-            self._send(200, {**now, "up": streams_up(now), "outdated": outdated(now), "busy": state["busy"], "log": state["log"], "monitor": health, "errors": monitor.errors.latest(3), "terminal": terminal.latest(80)})
+            layout = Path(VIS).parent / "run" / "stage.layout"
+            self._send(200, {**now, "layout": layout.read_text().strip() if layout.exists() else "full", "up": streams_up(now), "outdated": outdated(now), "busy": state["busy"], "log": state["log"], "monitor": health, "errors": monitor.errors.latest(3), "terminal": terminal.latest(80)})
         else:
             self._send(404, {"error": "not found"})
 
@@ -489,9 +486,18 @@ class Handler(BaseHTTPRequestHandler):
             vis("preview", "off")
             log("> set " + " ".join(words))
             return self._send(200, {"ok": True, "applied": done})
-        elif self.path == "/api/again":   # play the video of Video trail from the start
-            done = confirmed("video-trail", lambda: log(vis("set", f"turn={int(time.time())}"))) if "video-trail" in status()["running"] else False
-            return self._send(200, {"ok": done, "applied": done})
+        elif self.path == "/api/layout":   # how the projector arranges a Source video and the camera layer
+            if req.get("layout") not in ("full", "camera"):
+                return self._send(400, {"error": "unknown layout"})
+            log(vis("layout", req["layout"]))
+            return self._send(200, {"ok": True, "applied": True})
+        elif self.path == "/api/source-control":   # the Source box: pause, play or restart the saved video
+            word = req.get("do")
+            if word not in ("pause", "play", "restart"):
+                return self._send(400, {"error": "unknown"})
+            out = vis("source", word)
+            log(out)
+            return self._send(200, {"ok": not out.startswith("No ")})
         elif self.path == "/api/source":   # the Source box: the camera, a YouTube stream or a saved video
             kind, sound = req.get("kind"), "on" if req.get("sound") else "off"
             if kind == "youtube":

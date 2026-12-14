@@ -15,10 +15,8 @@ Run (aw_e600_feed.sh must be running; nothing else may use the Hailo):
   vis show trail                          vis show trail style=lines every=0.5
 View on your PC at:
   http://192.168.1.18:8889/aw-person
-The video version (person + trail over a video) is video_trail.py.
 """
 
-import atexit
 import math
 import os
 import sys
@@ -92,6 +90,13 @@ def three(plane):
     return cv2.merge([plane] * 3)
 
 
+def covered(cover, roi, weight):
+    """Layer mode: keep track of how much the trail covers each pixel (0..1), one blend with this weight more."""
+    if cover is not None:
+        part = cover[roi]
+        cover[roi] = part + weight * (1 - part)
+
+
 class Copies:
     """The styles copies and lines: things that are left behind now and then, each with an age."""
 
@@ -129,10 +134,11 @@ class Copies:
             c.pixels = cv2.convertScaleAbs(cv2.multiply(c.pixels.astype(np.float32), three(c.alpha)))
             c.cover = cv2.convertScaleAbs(c.alpha, alpha=255)
 
-    def draw(self, frame, mask, now):
+    def draw(self, frame, mask, now, room=None, cover=None):
+        """room: what it is drawn on (default the camera picture); cover: layer mode, see covered()."""
         if mask is not None:
             self.add(frame, mask, now)
-        out = frame.copy()
+        out = (frame if room is None else room).copy()
         ready = []
         for c in self.items:
             k = self.strength(now, c.taken)
@@ -143,13 +149,14 @@ class Copies:
             if c.look != (self.s.COLOR, self.s.TINT):
                 self.prepare(c)
         if ready and self.s.COLOR == "rgb":
-            self.mix(out, ready)
+            self.mix(out, ready, cover)
         else:
             for c, k in ready:                          # oldest first, newer ones on top
                 fxlib.blend(out[c.roi], c.pixels, c.alpha * np.float32(k))
+                covered(cover, c.roi, c.alpha * np.float32(k))
         return out
 
-    def mix(self, out, ready):
+    def mix(self, out, ready, covering=None):
         """Red, green and blue copies mix like light where they overlap: per colour channel the brightest one wins, so red
         and blue make magenta. Where all three overlap, the oldest one's colour is left out, so it never turns white."""
         rows = slice(min(c.roi[0].start for c, _ in ready), max(c.roi[0].stop for c, _ in ready))
@@ -179,6 +186,7 @@ class Copies:
             planes[i] = cv2.subtract(planes[i], cv2.bitwise_and(tint, drop))
         region = out[rows, cols]
         region[:] = cv2.add(cv2.multiply(region, three(cv2.bitwise_not(total)), scale=1 / 255), cv2.merge(planes))
+        covered(covering, (rows, cols), total.astype(np.float32) / 255)
 
 
 class Lines(Copies):
@@ -192,10 +200,10 @@ class Lines(Copies):
         away = cv2.distanceTransform(1 - soft, cv2.DIST_L2, 5)
         return SimpleNamespace(mask=soft, taken=now, away=away, turn=self.count % 3, shade=shade())
 
-    def draw(self, frame, mask, now):
+    def draw(self, frame, mask, now, room=None, cover=None):
         if mask is not None:
             self.add(frame, mask, now)
-        s, keep, out = self.s, [], frame.copy()
+        s, keep, out = self.s, [], (frame if room is None else room).copy()
         for c in self.items:
             k = self.strength(now, c.taken)
             if k is None:
@@ -212,6 +220,7 @@ class Lines(Copies):
             flat = np.empty_like(region)
             flat[:] = color
             fxlib.blend(region, flat, weight)
+            covered(cover, roi, weight)
         self.items = keep
         return out
 
@@ -222,7 +231,7 @@ class Echo:
     def __init__(self, s):
         self.s, self.sum, self.amount, self.last = s, None, None, None
 
-    def draw(self, frame, mask, now):
+    def draw(self, frame, mask, now, room=None, cover=None):
         s = self.s
         if self.sum is None:
             self.sum = np.zeros(frame.shape, np.float32)          # the people, already multiplied by amount
@@ -244,7 +253,9 @@ class Echo:
             if s.ECHO_COLOR != "real":
                 pixels = tinted(frame, turning(s.ECHO_COLOR, now), s.TINT / 100)
             self.sum = cv2.add(cv2.multiply(self.sum, three(keep)), cv2.multiply(pixels.astype(np.float32), three(new)))
-        return lay_over(frame, self.sum, self.amount, s.OPACITY / 100)
+        if cover is not None:
+            cover[:] = self.amount * np.float32(s.OPACITY / 100)
+        return lay_over(frame if room is None else room, self.sum, self.amount, s.OPACITY / 100)
 
 
 def lay_over(frame, light, amount, k):
@@ -277,7 +288,7 @@ class Liquid:
             vy += 22 * dy / far
         return x, y, vx, vy - 10
 
-    def draw(self, frame, mask, now):
+    def draw(self, frame, mask, now, room=None, cover=None):
         s, (height, width) = self.s, frame.shape[:2]
         size = (width // 2, height // 2)
         if self.trail is None:
@@ -307,7 +318,9 @@ class Liquid:
             trail = cv2.blendLinear(four, trail, inside, 1 - inside)
         self.trail = trail
         big = cv2.resize(trail, (width, height), interpolation=cv2.INTER_LINEAR)
-        return lay_over(frame, big[..., :3], big[..., 3], s.OPACITY / 100)
+        if cover is not None:
+            cover[:] = big[..., 3] * np.float32(s.OPACITY / 100)
+        return lay_over(frame if room is None else room, big[..., :3], big[..., 3], s.OPACITY / 100)
 
 
 STYLES = {"copies": Copies, "lines": Lines, "liquid": Liquid, "echo": Echo}
@@ -315,32 +328,35 @@ STYLES = {"copies": Copies, "lines": Lines, "liquid": Liquid, "echo": Echo}
 
 def make_effect(s, over_source=True):
     """The per-frame effect: effect(frame, objects, geometry) -> picture to show. s: the settings, which may change
-    between frames. over_source: while the Source box plays a YouTube stream or a video, the person (from the camera)
-    and the trail lie over that instead of the room. Video trail turns it off: it has a video of its own."""
-    state = SimpleNamespace(name=None, style=None, source=None)
+    between frames.
+    over_source: while the Source box plays a YouTube stream or a video, it gives a layer instead (docs/stage-plan.md):
+    the person and the trail on black, and beside it how much they cover each pixel, as grey (twice as wide). The stage
+    and the dashboard preview lay that over the video: shown = left + (1 - right) * video. The preview of a second
+    effect turns it off."""
+    state = SimpleNamespace(name=None, style=None, black=None)
 
     def effect(frame, objects, geometry):
         height, width = frame.shape[:2]
         mask = fxlib.person_mask(objects, *geometry, width, height, 0)
         if cv2.countNonZero(mask) < MIN_AREA:
             mask = None
-        if over_source:
-            if state.source is None:
-                state.source = fxlib.SourceStream(width, height)
-                atexit.register(state.source.close)
-            back = state.source.get()
-            if back is not None:                       # the person on the source; for the trail, that is the room
-                if mask is not None:
-                    roi = fxlib.mask_roi(mask, FEATHER)
-                    fxlib.blend(back[roi], frame[roi], fxlib.feather(mask[roi], FEATHER))
-                frame = back
         if state.name != s.STYLE:
             state.name, state.style = s.STYLE, STYLES[s.STYLE](s)
-        out = state.style.draw(frame, mask, time.monotonic())
+        layer = over_source and os.path.exists(fxlib.SOURCE_ON)
+        room = cover = None
+        if layer:
+            if state.black is None or state.black.shape != frame.shape:
+                state.black = np.zeros_like(frame)
+            room, cover = state.black, np.zeros((height, width), np.float32)
+        out = state.style.draw(frame, mask, time.monotonic(), room, cover)
         # The live person on top; in an echo in real colours they are part of it.
         if mask is not None and (s.STYLE, s.ECHO_COLOR) != ("echo", "real"):
             roi = fxlib.mask_roi(mask, FEATHER)
-            fxlib.blend(out[roi], frame[roi], fxlib.feather(mask[roi], FEATHER))
+            weight = fxlib.feather(mask[roi], FEATHER)
+            fxlib.blend(out[roi], frame[roi], weight)
+            covered(cover, roi, weight)
+        if layer:
+            return np.hstack([out, three(cv2.convertScaleAbs(cover, alpha=255))])
         return out
 
     return effect

@@ -20,8 +20,6 @@ import numpy as np                                   # noqa: E402
 
 import aw_seg8_stream as seg                         # noqa: E402
 
-sys.path.insert(0, os.path.join(HERE, "..", "source"))
-import streaming                                     # noqa: E402  (stream-ready versions of the videos)
 
 PERSON = 0         # COCO class id for "person"
 SURE = seg.SCORE_THRESHOLD     # how sure the model must be of a person
@@ -128,86 +126,6 @@ class Ntsc:
             self.proc.wait(timeout=5)
 
 
-class VideoLoop:
-    """A video file as a looping background: ffmpeg decodes it in real time, scaled and cropped to
-    fill width x height, and a thread keeps only the newest frame (get()). With audio=True the sound
-    plays at the same time on the Pi's audio output (ffplay, no window), delay seconds later. Both restart
-    together at the end of the file, so they stay roughly in sync."""
-
-    def __init__(self, path, width, height, audio=True, delay=0.0):
-        self.path, self.size, self.audio, self.delay = path, (width, height), audio, delay
-        self.started = False               # is there a picture yet?
-        self.shown = None                  # the time of day of the first picture of this pass; None = not there yet
-        self.began = 0.0                   # when this pass of the file started
-        self.file = None                   # its stream-ready version, once there is one (black until then)
-        self.lock = threading.Lock()       # for procs: [video, sound if it is on]
-        self.frame = np.zeros((height, width, 3), dtype=np.uint8)
-        self.procs = []
-        self.stop = threading.Event()
-        self.thread = threading.Thread(target=self._run, daemon=True)
-        self.thread.start()
-
-    def _run(self):
-        width, height = self.size
-        frame_bytes = width * height * 3
-        self.file = streaming.ensure(self.path, lambda text: print(text, flush=True))
-        if self.file is None:
-            print(f"Could not make the stream-ready version of {self.path}", flush=True)
-            return
-        while not self.stop.is_set():                  # one pass of the file per loop
-            video = subprocess.Popen(
-                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-re", "-i", self.file,
-                 "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
-                 "-an", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
-                stdout=subprocess.PIPE)
-            with self.lock:
-                self.began, self.shown = time.monotonic(), None
-                self.procs = [video]
-                self._start_sound()
-            if self.stop.is_set():                     # closed just before it started
-                self.close()
-            while not self.stop.is_set():
-                data = video.stdout.read(frame_bytes)
-                if len(data) < frame_bytes:
-                    break                               # end of the file: start over
-                self.frame = np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
-                self.started = True
-                self.shown = self.shown or time.time()
-            with self.lock:
-                for proc in self.procs:
-                    proc.kill()                 # not terminate: ffmpeg would print errors about it
-                    proc.wait()
-
-    def _start_sound(self):
-        """The sound, from where the picture is now."""
-        if not self.audio or self.stop.is_set():
-            return
-        place = time.monotonic() - self.began - self.delay
-        where = ["-ss", f"{place:.3f}"] if place > 0.05 else ["-af", f"adelay={max(0, round(-place * 1000))}:all=1"]
-        self.procs.append(subprocess.Popen(["ffplay", "-nodisp", "-vn", "-autoexit", "-hide_banner", "-loglevel", "error",
-                                            *where, self.file], stdin=subprocess.DEVNULL))
-
-    def set_sound(self, audio, delay):
-        """Sound on or off, or another delay, while the picture goes on."""
-        with self.lock:
-            if (audio, delay) == (self.audio, self.delay):
-                return
-            self.audio, self.delay = audio, delay
-            for proc in self.procs[1:]:
-                proc.kill()
-                proc.wait()
-            del self.procs[1:]
-            self._start_sound()
-
-    def get(self):
-        return self.frame.copy()
-
-    def close(self):
-        self.stop.set()
-        for proc in list(self.procs):
-            proc.kill()
-
-
 def start_ffmpeg(width, height, rtsp_url, keyint=30):
     """Raw BGR frames on stdin -> H.264 -> RTSP, timestamped as they arrive."""
     cmd = [
@@ -231,7 +149,7 @@ PREVIEW_FPS = 10
 
 # All of these use the same person outlines from the same Hailo model, and show on the same stream. So one running program
 # can change from one to another without a restart (vis switch), and run a second one as a preview.
-PERSON_EFFECTS = ("trail", "video-trail", "mosh-person", "body-swap", "blocked")
+PERSON_EFFECTS = ("trail", "mosh-person", "body-swap", "blocked")
 PERSON_URL = "rtsp://127.0.0.1:8554/aw-person"
 PERSON_VIEW = "http://192.168.1.18:8889/aw-person"
 
@@ -240,10 +158,7 @@ def person_effect(name, preview=False):
     """(default settings, parse, make_effect) of a person effect. preview: for the second picture, so without sound."""
     if name == "trail":
         import snapshot_trail
-        return snapshot_trail.DEFAULTS, snapshot_trail.parse_settings, snapshot_trail.make_effect
-    if name == "video-trail":
-        import video_trail
-        return video_trail.DEFAULTS, video_trail.parse_settings, lambda s: video_trail.make_effect(s, preview)
+        return snapshot_trail.DEFAULTS, snapshot_trail.parse_settings, lambda s: snapshot_trail.make_effect(s, not preview)
     if name == "mosh-person":
         import ntsc_mosh_seg
         return ntsc_mosh_seg.DEFAULTS, ntsc_mosh_seg.parse_settings, ntsc_mosh_seg.make_effect
@@ -448,51 +363,7 @@ class _Preview(threading.Thread):
                 ffmpeg.kill()
 
 
-SOURCE_URL = "rtsp://127.0.0.1:8554/aw-source"
 SOURCE_ON = os.path.join(RUN, "source.what")     # vis writes it while the Source box plays a YouTube stream or a video
-
-
-class SourceStream:
-    """The Source box's picture (/aw-source), read in the background, so that an effect can lie over it.
-    No Hailo looks at it: the person still comes from the camera. get() -> a copy of the newest frame, or None while
-    no source plays (or it has not started yet)."""
-
-    def __init__(self, width, height):
-        self.size, self.frame, self.proc, self.stopped = (width, height), None, None, False
-        threading.Thread(target=self._run, daemon=True).start()
-
-    def get(self):
-        frame = self.frame
-        return None if frame is None else frame.copy()
-
-    def _run(self):
-        width, height = self.size
-        size = width * height * 3
-        while not self.stopped:
-            if not os.path.exists(SOURCE_ON):
-                self.frame = None
-                time.sleep(1)
-                continue
-            self.proc = subprocess.Popen(
-                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp",
-                 "-fflags", "nobuffer", "-flags", "low_delay", "-i", SOURCE_URL,
-                 "-vf", f"scale={width}:{height}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            while not self.stopped and os.path.exists(SOURCE_ON):
-                data = self.proc.stdout.read(size)
-                if len(data) < size:
-                    break
-                self.frame = np.frombuffer(data, np.uint8).reshape(height, width, 3)
-            self.frame = None
-            self.proc.kill()
-            self.proc.wait()
-            if not self.stopped:
-                time.sleep(1)
-
-    def close(self):
-        self.stopped = True
-        if self.proc is not None:
-            self.proc.kill()
 
 
 def stop_ffmpeg(proc):
@@ -545,6 +416,23 @@ def _detector(hailo, camera, model_size, ready, stop, live):
                 pass
 
 
+OWN_LAYER = {"trail"}   # trail makes its own layer
+
+
+def as_layer(frame, out, objects, geometry):
+    """While a Source video plays, any other person effect is sent as a layer too (docs/stage-plan.md): what shows is the
+    people, and whatever the effect changed in the picture; the untouched room becomes see-through, so the video shows
+    there. Left: the colour, premultiplied; right: how much each pixel covers, as grey."""
+    height, width = frame.shape[:2]
+    changed = cv2.absdiff(out, frame).max(axis=2)
+    alpha = cv2.convertScaleAbs(cv2.subtract(changed, 16.0), alpha=8)   # small differences (noise, compression) stay see-through
+    people = person_mask(objects, *geometry, width, height, 2)
+    if people.any():
+        alpha = cv2.max(alpha, cv2.GaussianBlur(people * np.uint8(255), (0, 0), 1.5))
+    cover = cv2.merge([alpha, alpha, alpha])
+    return np.hstack([cv2.multiply(out, cover, scale=1 / 255), cover])
+
+
 def run_person_effect(name, settings):
     """Camera -> Hailo person outlines -> the effect -> /aw-person.
 
@@ -566,6 +454,7 @@ def run_person_effect(name, settings):
     height, width = frame.shape[:2]
     live = Live(name, settings)
     ffmpeg = start_ffmpeg(width, height, PERSON_URL)
+    sent = (height, width)                 # what the stream carries: a picture, or a layer twice as wide (docs/stage-plan.md)
     count, start = 0, time.monotonic()
     ready = queue.Queue(maxsize=1)
     stop = threading.Event()
@@ -590,7 +479,14 @@ def run_person_effect(name, settings):
                     raise item
                 frame, objects, geometry = item
                 live.step(item)
-                ffmpeg.stdin.write(live.effect(frame, objects, geometry).tobytes())
+                out = live.effect(frame, objects, geometry)
+                if live.name not in OWN_LAYER and out.shape[1] == width and os.path.exists(SOURCE_ON):
+                    out = as_layer(frame, out, objects, geometry)
+                if out.shape[:2] != sent:          # a layer from now on, or a picture again: the stream starts anew
+                    stop_ffmpeg(ffmpeg)
+                    sent = out.shape[:2]
+                    ffmpeg = start_ffmpeg(sent[1], sent[0], PERSON_URL)
+                ffmpeg.stdin.write(out.tobytes())
 
                 count += 1
                 if count == 150:

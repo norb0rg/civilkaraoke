@@ -5,7 +5,7 @@ Written 2026-12-14. Decided with the user; built in steps. To go back to how it 
     cd ~/vision && git log --oneline        # find the commit "Before the stage rebuild"
     git checkout before-stage -- .           # or: git reset --hard before-stage (drops later commits)
 
-The tag `before-stage` marks that commit. ~/karaoke is not in Git; it is only touched in step 5.
+The tag `before-stage` marks that commit. ~/vision/chimera is not in Git; it is only touched in step 5.
 
 ## Goal
 
@@ -38,7 +38,7 @@ Without a Source video the bottom layer is black and the camera layer is the eff
 ## Pieces
 
 1. Streaming versions (`source/streaming.py`), from the untouched originals in ~/Videos, kept in ~/Videos/streaming:
-   - `<name>.hevc.mp4`: 1280x720 at most, its own shape, HEVC, for the projector (played on the Pi, hardware)
+   - `<name>.hevc`: 1280x800 at most, its own shape, HEVC as a bare stream (loops endlessly), for the projector (hardware)
    - `<name>.mp4`: 704 wide, its own shape, H.264 baseline without B-frames, sent as it is to /aw-source for the preview
      (replaces today's 704x474 crop)
 2. Camera layer with transparency. A video stream has no transparency, so a layer stream carries it packed:
@@ -58,6 +58,6 @@ Without a Source video the bottom layer is black and the camera layer is the eff
 3. Trail's layer stream.
 4. Stage on the projector.
 5. Preview in the dashboard.
-6. Chimera, VHS look, Video trail clean-up.
+6. Chimera, VHS look. (Video trail: removed 2026-12-14; Blocked, Body swap and Mosh person also lie over the video, as a layer.)
 
 Tests after each step: compile and one short start check (the user tests later).

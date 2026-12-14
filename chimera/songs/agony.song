@@ -1,0 +1,62 @@
+# From "yung lean agony (vocals)" (Ultimate Guitar, official). Format: see README.md
+title: Agony
+artist: Yung Lean
+bpm: 100
+time: 4/4
+bars: 88
+track: ~/Music/yung lean/yung lean agony (backtrack no vocals).mp3
+# where bar 1 is in the recordings, in seconds: set by ear by the user on 2026-12-11
+track start: -1.8
+track vocals: ~/Music/yung lean/yung lean agony (backtrack).mp3
+# the text that scrolls in the karaoke video (video/make.py)
+sheet: ~/Music/yung lean/yung lean agony (karaoke).pdf
+
+[Intro]
+_/4 |
+
+[Verse 1]
+_/1 Take/.5/D#3 a/.5/D#3 pill/.5/D#3 and/.5/C#3 go/.5/B2 to/.5/G#2 | sleep/1/B2 _/3 |
+_/.5 I'm/.5/D#3 chas-/.5/D#3 ing/.5/D#3 wit-/.5/D#3 ches/.5/C#3 in/.5/B2 the/.5/F#3 | street/1/D#3 _/3 |
+_/1 I'm/.5/D#3 the/.5/D#3 last/.5/D#3 page/.5/C#3 in/.5/B2 your/.5/G#2 | book/1/B2 _/3 |
+_/.5 Can't/.5/D#3 write/.5/D#3 a/.5/D#3 song,/.5/D#3 on-/.5/C#3 ly/.5/B2 do/.5/F#3 | hooks/1/D#3 _/3 |
+_/1 Watch-/.5/D#3 ing/.5/D#3 hor-/.5/D#3 ses/.5/C#3 in/.5/B2 the/.5/G#2 | fields/1/B2 _/3 |
+_/.5 The/.5/D#3 dra-/.5/D#3 gon/.5/D#3 rests/.5/D#3 in/.5/C#3 a-/.5/B2 go-/.5/F#3 | ny/1/D#3 _/3 |
+_/.5 When/.5/F#3 I'm/.5/F#3 af-/.5/F#3 raid,/.5/G#3 I/.5/D#3 lose/.5/D#3 my/.5/D#3 | mind/1/D#3 _/3 |
+_/.5 It's/.5/F#3 fine,/.5/F#3 it/.5/F#3 hap-/.5/F#3 pens/.5/E3 all/.5/D#3 the/.5/D#3 | time/1/D#3 _/3 |
+_/.5 When/.5/F#3 I'm/.5/F#3 af-/.5/F#3 raid,/.5/G#3 I/.5/D#3 lose/.5/D#3 my/.5/D#3 | mind/1/D#3 _/3 |
+_/.5 It's/.5/F#3 fine,/.5/F#3 it/.5/F#3 hap-/.5/G#3 pens/.5/D#3 all/.5/D#3 the/.5/D#3 | time/1.5/D#3
+
+[Chorus]
+I-/1/D#3 so-/.5/C#3 la-/.5/D#3 tion/.5/D#3 | caved/1/D#3 in/1/C#3 _/1
+I/.5/D#3 a-/.5/D#3 | dore/1/D#3 you,/.5/C#3 the/.5/C#3 sound/.75/D#3 of/.75/D#3 your/.5/C#3 | skin/1/B2 _/3 |
+_/4 |
+
+[Post-chorus]
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |
+
+[Verse 2]
+_/.5 So/.5/D#3 ma-/.5/D#3 ny/.5/D#3 lies/1/D#3 that/.5/B2 I/.5/G#2 | found/1/B2 _/3 |
+_/1 Blood,/1/D#3 Hea-/.5/D#3 ven,/1.5/D#3 | I/.5/D#3 stick/.5/D#3 to/.3333/D#3 the/.6667/E3 ground/1/D#3 _/1 |
+_/.5 So/.5/D#3 ma-/.5/D#3 ny/.5/D#3 times/.5/D#3 I/.5/C#3 re-/.5/B2 a-/.5/G#2 | lized/1/B2 _/3 |
+What/.5/D#3 I/.5/D#3 seek/1/D#3 for/.5/D#3 is/.5/D#3 right/.5/D#3 in/.5/D#3 | front/1/D#3 of/.5/D#3 my/.5/D#3 eyes/1/D#3 _/1 |
+_/1 I'm/.5/D#3 a-/.5/D#3 lone/1/D#3 in/.5/D#3 a/.5/D#3 | hole/1/D#3 in/.5/D#3 the/.5/F#3 ground/1/D#3 _/1 |
+_/1.5 A/.5/C#3 thea-/1/D#3 tre/.5/D#3 of/.5/D#3 | dogs/.5/D#3 is/.5/D#3 still/.5/D#3 a-/.5/F#3 round/1/D#3 _/1 |
+_/.5 My/.5/G#2 fur-/.5/D#3 ni-/.5/D#3 ture/.5/D#3 has/.5/C#3 come/.5/B2 a-/.5/G#2 | live/1/B2 _/3 |
+_/1.5 I'm/.5/D#3 danc-/.5/D#3 ing/.5/D#3 with/.5/D#3 a/.5/D#3 | can-/.5/D#3 dle-/.5/D#3 stick/.5/D#3 to-/.5/F#3 night/1.5/D#3 ~/.5/D#3 |
+_/1 Fly-/.5/D#3 ing/.5/E3 kites,/2/D#3 | ra-/.6667/D#3 ven/.6667/D#3 out-/.6666/C#3 side/1.5/D#3 my/.5/C#3 | win-/1/D#3 dow/1/D#3
+Smiles/.5/D#3 ~/.5/C#3 with/.5/B2 fright/.5/B2 | ~/2/B2
+
+[Chorus]
+I-/.5/D#3 so-/.5/D#3 la-/.5/D#3 tion/.5/D#3 | caved/1/E3 in/.5/D#3 ~/.5/C#3 _/1
+I/.5/D#3 a-/.5/D#3 | dore/1/D#3 you,/.5/C#3 the/.5/C#3 sound/.75/E3 of/.75/D#3 your/.5/C#3 | skin/1/B2 _/3 |
+_/2 I-/.5/D#3 so-/.5/D#3 la-/.5/D#3 tion/.5/D#3 | caved/1/D#3 in/1/C#3 _/1
+I/.5/D#3 a-/.5/D#3 | dore/1/D#3 you,/.5/C#3 the/.5/C#3 sound/.75/E3 of/.75/D#3 your/.5/C#3 | skin/1/B2 _/3 |
+_/2 I-/.5/D#3 so-/.5/D#3 la-/.5/D#3 tion/.5/D#3 | caved/1/F#3 in/1/D#3 _/1
+I/.5/D#3 a-/.5/D#3 | dore/1/D#3 you,/.5/C#3 the/.5/C#3 sound/.75/E3 of/.75/D#3 your/.5/C#3 | skin/1/B2 _/3 |
+_/4 |
+
+[Outro]
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |
+
+[Fade out]
+_/4 | _/4 | _/4 |

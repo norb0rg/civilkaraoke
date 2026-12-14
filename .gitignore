@@ -4,6 +4,8 @@
 target/
 __pycache__/
 /karaoke/cache/
+/chimera/sung/
+/chimera/vendor/
 /cache/
 
 # Changes every time something runs

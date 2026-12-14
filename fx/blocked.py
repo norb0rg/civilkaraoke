@@ -36,7 +36,7 @@ DEFAULTS = SimpleNamespace(
     NOISE="off",       # "on" = TV noise inside the shape
     NOISE_LEVEL=50,    # how much of the shape is noise, in %; 100 = only noise
     BLUR=10,           # how soft, in pixels; higher = fewer details left
-    PIXELS=26,         # size of the coarse pixels around the face; 0 = none
+    PIXELS=0,          # size of the coarse pixels around the face; 0 = none
     PIXEL_STRENGTH=100, # how clearly the face pixels show, in %; lower = more see-through, into the soft shape
     DETAIL=110,        # how strong the light and dark inside the shape are, in %; 0 = one flat colour
     CONFIDENCE=3,      # how sure the model must be of something held, in %; lower = more stays visible, also by mistake
@@ -106,7 +106,7 @@ def face_weight(mask):
 
 class Flicker:
     """The light of the shape, as a factor of BRIGHTNESS: normally 1, with sporadic quick glitches up to 1.3 (one to
-    three flashes) and sometimes none for a long while; now and then a drop to 0.4 for some seconds. All at random moments."""
+    three flashes) and sometimes none for a long while; now and then a short drop to 0.4, under a second. All at random moments."""
     HIGH, LOW = 1.3, 0.4
     MOST = 3               # flashes in any second at most: faster strobing can be dangerous for people with epilepsy
 
@@ -124,7 +124,7 @@ class Flicker:
     def _plan(self, now):
         length = _rng.uniform
         if now >= self.next_dark:
-            dark = length(1.0, 4.0)
+            dark = length(0.2, 0.8)
             self.next_dark = now + dark + self._until_dark()
             return [(self.LOW, dark)]
         glitch = []
@@ -285,7 +285,8 @@ def make_effect(s):
             state["masks"] = [(mask & (1 - front), front) for mask, front in zip(masks, fronts)]
             if masks:
                 state["seen"] = now
-        out = grid(frame, s.GRID) if s.GRID > 0 else frame.copy()
+        layer = os.path.exists(fxlib.SOURCE_ON)                    # over a Source video: no grid, the video is behind
+        out = grid(frame, s.GRID) if s.GRID > 0 and not layer else frame.copy()
         light_level = s.BRIGHTNESS / 100 * (flicker(now) if FLICKER else 1.0)      # the same for everybody
         for mask, held in sorted(state["masks"], key=lambda pair: cv2.countNonZero(pair[0])):      # the biggest, so probably nearest, on top
             if cv2.countNonZero(mask) >= MIN_AREA:

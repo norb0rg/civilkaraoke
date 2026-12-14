@@ -6,7 +6,7 @@ Lyrics over the person effects on the projector, timed from the score at a fixed
 ## Run
 
 ```bash
-vis show video-trail karaoke              # lyrics + clicks over video-trail, on the projector
+vis show trail karaoke                    # lyrics + clicks over trail, on the projector
 vis show trail karaoke tempo=90           # slower
 vis show mosh-person karaoke lead=0.8     # lyrics further ahead of the clicks
 ```
@@ -20,7 +20,7 @@ vis karaoke on | off                      # the song starts from the beginning e
 vis karaoke on tempo=120 intro=35
 ```
 
-- The song starts a few seconds after the effect, once its stream is up; for `video-trail` adjust `intro=` for that.
+- The song starts a few seconds after the effect, once its stream is up.
 - It costs one extra encode/decode, so a little more delay: raise `lead=` if the lyrics look late.
 - Not yet tried on live video. The versions from before are in Git: `git show old-snapshots:backups/2026-12-10-before-karaoke-split/<file>`.
 - To replace the karaoke, keep a `Karaoke(width, height)` with `start()`, `overlay(picture)` and `stop()`.
@@ -53,10 +53,9 @@ is darker grey underneath. A soft black shadow keeps the text readable on bright
 
 Font: Uncial Antiqua (fonts/, open font licence; OFL-*.txt). The score's own font is Luminari (macOS, not free).
 Others in fonts/, chosen with `KARAOKE_FONT=MedievalSharp.ttf` (closest to Luminari), `Almendra-Bold.ttf` (most
-readable) or `Almendra-Regular.ttf`, e.g. `KARAOKE_FONT=Almendra-Bold.ttf vis show video-trail karaoke`. Look
+readable) or `Almendra-Regular.ttf`, e.g. `KARAOKE_FONT=Almendra-Bold.ttf vis show trail karaoke`. Look
 settings (greys, shadow, fades, size, position, word gap) are at the top of karaoke.py.
-With `video-trail` the video's own sound is off if it was started together with karaoke, but keeps playing if karaoke is
-switched on afterwards. To restart the song: `vis karaoke on`.
+To restart the song: `vis karaoke on`.
 
 - `tempo=` beats per minute, default 150 (100 → 120 → 180 → 150 on 2026-12-08). At 150 the song no longer
   lines up with the recording in ~/Videos (that one is 120 with `intro=35`). At 100 the 88 bars take 211 s, exactly the length of the video in ~/Videos

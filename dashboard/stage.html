@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>vis stage preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+  video { display: none; }
+  #note { position: absolute; left: 8px; bottom: 6px; color: #888; font: 12px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="video" muted playsinline autoplay></video>
+<video id="layer" muted playsinline autoplay></video>
+<video id="chimera" muted playsinline autoplay></video>
+<div id="note"></div>
+<script>
+// The projector's picture, drawn here the same way as stage/stage.py does on the Pi (docs/stage-plan.md), from the small
+// streams: the Source video (/aw-source, its own shape) and the effect's layer. A layer stream is twice as wide: the
+// picture, and beside it how much it covers (grey); it is laid over the video as  shown = layer + (1 - cover) * video.
+//   /stage?video=aw-source&layer=aw-person&layout=full|camera
+const q = new URLSearchParams(location.search);
+const host = `${location.protocol}//${location.hostname}:8889`;
+const W = 1280, H = 800, CAM = [Math.round(H * 4 / 3), H];            // as in stage.py
+const layout = q.get("layout") === "camera" ? "camera" : "full";
+
+function geometry(vw, vh) {                                           // the same rules as geometry() in stage.py
+  if (layout === "camera") {
+    const [cw, ch] = CAM, k = Math.max(cw / vw, ch / vh), w = Math.round(vw * k), h = Math.round(vh * k);
+    return {canvas: CAM, video: [(cw - w) / 2, (ch - h) / 2, w, h], layer: [0, 0, cw, ch]};
+  }
+  const k = Math.min(W / vw, H / vh), w = Math.round(vw * k), h = Math.round(vh * k);
+  return {canvas: [W, H], video: [(W - w) / 2, (H - h) / 2, w, h], layer: [(W - CAM[0]) / 2, 0, CAM[0], CAM[1]]};
+}
+
+// WebRTC from MediaMTX (WHEP), started again when it breaks off
+function watch(el, path) {
+  if (!path) return;
+  (async function loop() {
+    for (;;) {
+      let pc;
+      try {
+        pc = new RTCPeerConnection(); pc.addTransceiver("video", {direction: "recvonly"});
+        pc.ontrack = e => { el.srcObject = new MediaStream([e.track]); el.play().catch(() => {}); };
+        await pc.setLocalDescription(await pc.createOffer());
+        await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && r(); setTimeout(r, 1000); });
+        const r = await fetch(`${host}/${path}/whep`, {method: "POST", headers: {"Content-Type": "application/sdp"}, body: pc.localDescription.sdp});
+        if (!r.ok) throw new Error(path + " is not there");
+        await pc.setRemoteDescription({type: "answer", sdp: await r.text()});
+        while (!["failed", "closed", "disconnected"].includes(pc.connectionState)) await new Promise(r => setTimeout(r, 1000));
+      } catch (e) { /* not there yet */ }
+      pc?.close(); el.srcObject = null;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  })();
+}
+
+const canvas = document.getElementById("c"), gl = canvas.getContext("webgl", {premultipliedAlpha: true, alpha: false});
+const vs = `attribute vec2 p; uniform vec4 rect; uniform vec2 size; varying vec2 t;
+  void main() { t = p; vec2 xy = (rect.xy + p * rect.zw) / size; gl_Position = vec4(xy.x * 2.0 - 1.0, 1.0 - xy.y * 2.0, 0.0, 1.0); }`;
+const fs = `precision mediump float; varying vec2 t; uniform sampler2D tex; uniform int layered;
+  void main() {
+    if (layered == 1) gl_FragColor = vec4(texture2D(tex, vec2(t.x * 0.5, t.y)).rgb, texture2D(tex, vec2(0.5 + t.x * 0.5, t.y)).g);
+    else if (layered == 2) { vec3 c = texture2D(tex, t).rgb; gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }   // Chimera: black is see-through
+    else gl_FragColor = vec4(texture2D(tex, t).rgb, 1.0);
+  }`;
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+const at = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+const u = n => gl.getUniformLocation(prog, n);
+function texture() {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+}
+const video = document.getElementById("video"), layer = document.getElementById("layer"), tv = texture(), tl = texture();
+const chimera = document.getElementById("chimera"), tc = texture();
+watch(video, q.get("video")); watch(layer, q.get("layer")); watch(chimera, q.get("chimera"));
+
+function draw(el, tex, rect, size, layered) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, el);
+  gl.uniform4f(u("rect"), ...rect); gl.uniform2f(u("size"), ...size); gl.uniform1i(u("layered"), +layered);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function frame() {
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9, g = geometry(vw, vh);
+  if (canvas.width !== g.canvas[0] || canvas.height !== g.canvas[1]) [canvas.width, canvas.height] = g.canvas;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (video.videoWidth) draw(video, tv, g.video, g.canvas, false);
+  if (layer.videoWidth) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // the layer is drawn on black: already multiplied
+    draw(layer, tl, g.layer, g.canvas, layer.videoWidth > 2 * layer.videoHeight);
+  }
+  if (chimera.videoWidth) {                                         // Chimera on top, over the whole picture, as light
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    draw(chimera, tc, [0, 0, ...g.canvas], g.canvas, 2);
+  }
+  document.getElementById("note").textContent = video.videoWidth || !q.get("video") ? "" : "Waiting for the video…";
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

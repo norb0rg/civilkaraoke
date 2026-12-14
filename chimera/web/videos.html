@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>videos</title>
+<style>
+  :root { --bg: #111214; --panel: #1a1c1f; --line: #2a2d31; --text: #e6e6e6; --dim: #8b9097; --accent: #e040fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
+  nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding: 20px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+  video { display: block; width: 100%; max-height: calc(100vh - 150px); background: #000; border-radius: 3px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 12px 0 2px; overflow-wrap: anywhere; } p { margin: 0; color: var(--dim); } p a { color: var(--text); } #say { color: #ff6b6b; }
+  #list { display: grid; gap: 6px; } #list a { padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+  #list a:hover { border-color: #5d646e; } #list a[aria-current] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); } #list small { display: block; color: var(--dim); }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; } nav a { padding: 4px 8px; } }
+</style>
+</head>
+<body>
+<header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/videos" aria-current="page">Videos</a></nav></header>
+<main>
+  <div><video id="v" controls playsinline preload="auto"></video><h2 id="name"></h2><p id="say" role="status"></p><p><a id="save" download>Download</a></p></div>
+  <nav id="list" aria-label="Videos"></nav>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id), url = name => "/karaoke/video/" + encodeURIComponent(name);
+let videos = [];
+function show() {                                   // the address says which one, so a link or a reload opens the same video
+  const want = decodeURIComponent(location.hash.slice(1)), v = videos.find(v => v.name === want) || videos[0];
+  if (!v) { $("say").textContent = "There are no videos in the Videos folder."; return; }
+  $("say").textContent = ""; $("name").textContent = v.name.replace(/\.\w+$/, ""); $("v").src = $("save").href = url(v.name);
+  for (const a of $("list").children) a.toggleAttribute("aria-current", a.dataset.name === v.name);
+}
+$("v").onerror = () => { $("say").textContent = $("v").error?.code === 2 ? "The connection to the Pi broke. Reload the page." : "This browser can't play this video. Download it instead."; };
+addEventListener("hashchange", () => { show(); $("v").play().catch(() => {}); });
+try {
+  ({videos} = await (await fetch("/karaoke/api/videos")).json());
+  for (const v of videos) {
+    const a = document.createElement("a"), s = document.createElement("small"); a.href = "#" + encodeURIComponent(v.name); a.dataset.name = v.name; a.textContent = v.name.replace(/\.\w+$/, "");
+    s.textContent = new Date(v.time * 1000).toLocaleString("sv-SE").slice(0, 16) + " · " + Math.round(v.size / 1e6) + " MB"; a.append(s); $("list").append(a);
+  }
+  show();
+} catch { $("say").textContent = "No connection to the Pi. Reload the page."; }
+</script>
+</body>
+</html>

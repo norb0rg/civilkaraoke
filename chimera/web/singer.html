@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>singer</title>
+<script type="importmap">{"imports": {"three": "/karaoke/chimera/three/three.module.js", "three/addons/": "/karaoke/chimera/three/addons/"}}</script>
+<style>
+  :root { --bg: #111214; --panel: #1a1c1f; --line: #2a2d31; --text: #e6e6e6; --dim: #8b9097; --accent: #e040fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
+  nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
+  main { display: grid; grid-template: "set head lyrics" minmax(0, 1fr) "set head pitch" auto / 270px minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; padding: 14px 20px; height: max(620px, calc(100vh - 54px)); }
+  #set { grid-area: set; overflow-y: auto; padding-right: 10px; scrollbar-width: thin; scrollbar-color: #454a51 transparent; } #p-head { grid-area: head; } #p-lyrics { grid-area: lyrics; } #p-pitch { grid-area: pitch; }
+  @media (max-width: 1150px) { main { grid-template: "set head" 60vh "set lyrics" 300px "set pitch" auto / 250px minmax(0, 1fr); height: auto; } #set { position: sticky; top: 14px; align-self: start; max-height: calc(100vh - 28px); } }
+  @media (max-width: 800px) { main { grid-template: "set" auto "head" 480px "lyrics" 280px "pitch" auto / minmax(0, 1fr); padding: 14px; } #set { position: static; max-height: none; padding: 0; } .bar { position: fixed; right: 12px; bottom: 12px; z-index: 5; } }
+  h2 { font-size: 12px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
+  section { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); } section:last-child { border: 0; }
+  .pick { display: grid; gap: 6px; }
+  .pick button { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .pick button:hover { border-color: #5d646e; } .pick [aria-checked=true] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+  .pick small { display: block; color: var(--dim); }
+  .keys { display: flex; } .keys button { flex: 1; padding: 7px 8px; border: 1px solid #454a51; margin-left: -1px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 13px; cursor: pointer; }
+  .keys button:first-child { border-radius: 5px 0 0 5px; margin: 0; } .keys button:last-child { border-radius: 0 5px 5px 0; } .keys [aria-checked=true] { background: #5d646e; color: #fff; }
+  .bar { display: flex; gap: 8px; align-items: center; }
+  button.act { padding: 10px 18px; border-radius: 5px; border: 1px solid #35704f; color: #a5e3bf; background: #1d4030; font: inherit; font-weight: 600; cursor: pointer; min-width: 100px; }
+  button.halt { background: #432626; border-color: #764140; color: #ecb3b1; min-width: 0; }
+  button:disabled { opacity: .45; cursor: default; } button.act:hover:not(:disabled) { filter: brightness(1.2); } :focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  #say { margin: 10px 0 0; min-height: 20px; color: var(--dim); } #say.bad { color: #ff6b6b; }
+  progress { width: 100%; height: 6px; accent-color: var(--accent); } progress[hidden] { display: none; }
+  .set { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; }
+  .set output { text-align: right; font-variant-numeric: tabular-nums; } input[type=range] { width: 100%; accent-color: var(--accent); } input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  /* Chimera's own screens: its colours and lettering (styles.css of chimera-vocal-synth) */
+  @font-face { font-family: Hershey; src: url(/karaoke/chimera/fonts/AVHersheySimplexLight.otf); font-weight: 100 400; }
+  @font-face { font-family: Hershey; src: url(/karaoke/chimera/fonts/AVHersheySimplexMedium.otf); font-weight: 401 900; }
+  @font-face { font-family: Archivo; src: url(/karaoke/chimera/fonts/archivo-latin.woff2); font-weight: 100 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122, U+2212; }
+  @font-face { font-family: Archivo; src: url(/karaoke/chimera/fonts/archivo-latin-ext.woff2); font-weight: 100 900; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F; }
+  /* the video view: video, head and scrolling text on top of each other */
+  #stage { grid-area: 1 / 2 / -1 / -1; position: relative; overflow: hidden; background: #000; border-radius: 3px; min-height: 0; container-type: size; }
+  #stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+  #stage video[hidden] { display: none; } #stage #under { object-position: 50% 50%; }
+  #shade { position: absolute; inset: 0; z-index: 2; background: radial-gradient(50cqh 52cqh at 18cqh 80%, #000000b8 35%, #0000), linear-gradient(90deg, #0000, #00000078 28%, #00000078 72%, #0000); }
+  #only { position: absolute; z-index: 3; mix-blend-mode: screen; height: 50%; width: max(46cqh, 30cqw); left: 1%; bottom: 0; pointer-events: none; } #only canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #only canvas[hidden] { display: none; }
+  #only.body { height: 82%; width: max(62cqh, 36cqw); }
+  #lines { --line: .5; cursor: pointer; position: absolute; z-index: 3; height: 100%; top: 0; left: 50%; translate: -39%; width: min(56cqw, 100cqh); /* most lines fill three quarters of it: this puts those in the middle */ box-sizing: content-box; padding-right: 28px;
+    mask-image: linear-gradient(#0000, #000 16%, #000 84%, #0000); }
+  @container (max-aspect-ratio: 1) { #only { height: 28%; width: 60%; left: 0; } #lines { height: 78%; --line: .6; translate: -50%; width: calc(92cqw - 28px); } #shade { background: #0006; } }
+  #full { position: absolute; z-index: 4; right: 10px; top: 10px; padding: 6px 12px; border: 1px solid #ffffff40; border-radius: 4px; background: #0008; color: #fff; font: inherit; font-size: 13px; cursor: pointer; opacity: .35; } #stage:hover #full, #full:focus-visible { opacity: 1; }
+  #stage:fullscreen { border-radius: 0; } #stage:fullscreen #full { display: none; } #stage:fullscreen.still { cursor: none; }
+  /* as the effect Singer (?stream, stream.py): only the stage */
+  .show body { overflow: hidden; cursor: none; } .show header, .show #set, .show #full { display: none; } .show main { display: block; height: 100vh; padding: 0; } .show #stage { height: 100%; border-radius: 0; }
+  main.video .screen, main:not(.video) #stage, main:not(.video) :is(#s-back, #s-look) { display: none; }
+  @media (max-width: 800px) { main.video { grid-template: "set" auto "head" 78vh / minmax(0, 1fr); } #stage { grid-area: head; } }
+  select { width: 100%; padding: 7px 8px; border: 1px solid #454a51; border-radius: 5px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 13px; }
+  .screen { background: #000; border: 1px solid #133954; color: #eaf7ff; font: 500 14px/1.4 Hershey, Archivo, system-ui, sans-serif; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .screen h2 { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: 0; padding: 0 12px; font: inherit; letter-spacing: .12em; text-transform: uppercase; color: #a9dcf8; }
+  .screen canvas { display: block; width: 100%; flex: 1; min-height: 0; } #p-pitch canvas { flex: none; height: 230px; }
+  #again { font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #4fb6f2; background: none; border: 1px solid #2a6a95; padding: 3px 9px; cursor: pointer; } #again:hover:not(:disabled) { color: #eaf7ff; }
+  #text { position: relative; overflow-y: auto; padding: 0 12px 12px; flex: 1; scrollbar-color: #2a6a95 #000; }
+  #text h3 { margin: 14px 0 6px; font: inherit; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #7cbfe6; } #text h3:first-child { margin-top: 2px; }
+  #text p { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 3px; }
+  #text button { font: inherit; letter-spacing: .06em; color: #4fb6f2; background: none; border: 1px solid #133954; padding: 2px 7px; cursor: pointer; } #text .end { margin-right: 7px; }
+  #text button:hover { border-color: #4fb6f2; } #text .done { color: #7cbfe6; border-color: #13395499; }
+  #text .next { color: #5be381; border: 1px dashed #5be381; } #text .on { color: #5be381; border-color: #5be381; background: #5be3811a; box-shadow: 0 0 6px #5be38173; }
+  #text i { font-style: normal; font-size: 20px; line-height: 1; color: #5be381; }
+  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; } nav a { padding: 4px 8px; } }
+</style>
+</head>
+<body>
+<header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer" aria-current="page">Chimera</a><a href="/karaoke/videos">Videos</a></nav></header>
+<main>
+  <div id="set">
+    <section>
+      <div class="bar"><button class="act" id="play" disabled>Play</button><button class="act halt" id="stop" disabled>Stop</button></div>
+      <p id="say" role="status"></p><progress id="part" max="100" hidden></progress>
+    </section>
+    <section><h2>View</h2><div class="keys" id="views" role="radiogroup" aria-label="View"><button role="radio" data-v="video">Video</button><button role="radio" data-v="boxes">Boxes</button></div></section>
+    <section id="s-look"><h2>Chimera</h2><div class="keys" id="looks" role="radiogroup" aria-label="Chimera"><button role="radio" data-v="head">3D head</button><button role="radio" data-v="body">3D body</button><button role="radio" data-v="flat">Side view</button></div></section>
+    <section id="s-back"><h2><label for="back">Background video</label></h2><select id="back"><option value="">None</option></select></section>
+    <section><h2>Song</h2><div class="pick" id="songs" role="radiogroup" aria-label="Song"></div></section>
+    <section><h2>Voice</h2><div class="keys" id="voices" role="radiogroup" aria-label="Voice"></div></section>
+    <section><h2 id="l-ring">Ring</h2><div class="keys" id="rings" role="radiogroup" aria-labelledby="l-ring" title="The singer's ring: a narrowed throat gives a piercing, operatic tone"><button role="radio" data-v="">Off</button><button role="radio" data-v="+ring">On</button></div></section>
+    <section><h2>Sound</h2>
+      <div class="set"><label for="v-voice">Chimera</label><input type="range" id="v-voice" min="0" max="1.5" step=".01"><output></output></div>
+      <div class="set"><label for="with">Backing</label><input type="checkbox" id="with"><span></span></div>
+      <div class="set"><label for="v-music">Backing vol.</label><input type="range" id="v-music" min="0" max="1.5" step=".01"><output></output></div>
+    </section>
+  </div>
+  <div id="stage"><video id="under" muted playsinline hidden></video><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="shade"></div><div id="only" role="img" aria-label="Chimera's singing head"><canvas id="flat"></canvas><canvas id="deep"></canvas><canvas id="words"></canvas></div>
+    <canvas id="lines" role="img" aria-label="The lyrics and chords; each word fills with colour as it is sung"></canvas><button id="full" title="F">Full screen</button></div>
+  <div class="screen" id="p-head"><canvas id="head" role="img" aria-label="Chimera's head from the side: how the tongue, jaw, lips and throat move while it sings"></canvas></div>
+  <div class="screen" id="p-lyrics"><h2>Lyrics <button id="again" disabled>From the start</button></h2><div id="text"></div></div>
+  <div class="screen" id="p-pitch"><h2>Pitch</h2><canvas id="pitch" role="img" aria-label="The notes of the sheet in green and the pitch Chimera sings in amber"></canvas></div>
+</main>
+<script type="module">
+import { background, text } from "/karaoke/backdrop.js";
+const $ = id => document.getElementById(id), api = "/karaoke/api/", keep = JSON.parse(localStorage.getItem("singer") || "{}");
+const show = new URLSearchParams(location.search).has("stream"); document.documentElement.classList.toggle("show", show);
+const set = {song: null, voice: "male", ring: "", with: false, "v-voice": 1, "v-music": .5, view: "video", look: "head", back: null, ...(show ? {} : keep)}, save = () => show || localStorage.setItem("singer", JSON.stringify(set));
+const getJson = async (u, body) => { const r = await fetch(u, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
+let view = null, songs = [], info = null, song = null, sound = null, playing = null, loading = 0, ready = null, syllables = [], notes = [], moves = null;
+
+const say = (text, bad) => { $("say").textContent = text; $("say").className = bad ? "bad" : ""; };
+function context() {                                // the browser only allows sound after a click
+  if (!sound) { const c = new AudioContext(); sound = {c, voice: c.createGain(), music: c.createGain(), wait: c.createDelay(3)}; for (const g of [sound.voice, sound.music]) g.connect(show ? sound.wait : c.destination); sound.wait.connect(c.destination); levels(); }
+  sound.c.resume(); return sound.c;
+}
+function levels() { if (!sound) return; sound.wait.delayTime.value = (set.delay || 0) / 1000; sound.voice.gain.value = set["v-voice"]; sound.music.gain.value = set.with ? set["v-music"] : 0; }
+
+const bytes = {};                                   // what was fetched before, so Play starts at once
+async function load(c, url) {
+  if (!bytes[url]) { const r = await fetch(url); if (!r.ok) throw new Error("The sound could not be loaded."); bytes[url] = await c.decodeAudioData(await r.arrayBuffer()); }
+  return bytes[url];
+}
+const films = {};
+async function film(url) {                          // how the mouth moved; without it the song still plays
+  try { if (!films[url]) { const r = await fetch(url); if (!r.ok) throw 0; films[url] = new view.TeleTrack(await r.arrayBuffer()); } return films[url]; } catch { return null; }
+}
+const key = () => set.song + "/" + set.voice + set.ring, sec = () => 60 / song.bpm;
+
+function halt() {
+  if (playing) for (const n of playing.nodes) { try { n.stop(); } catch {} }
+  playing = null; at = -1; next(0); $("play").textContent = "Play"; $("stop").disabled = true;
+}
+// Singer and music are started on the same clock, so they can't drift apart. at: seconds from bar 1.
+async function play(at = 0) {
+  const c = context(), turn = ++loading, name = set.song, mine = info.state[key()];
+  halt();
+  if (mine !== "ready") { await prepare(); return; }
+  say("Loading the sound…");
+  try {
+    const from = encodeURIComponent(set.voice + set.ring) + "?" + ready, [voice, music, moved] = await Promise.all([load(c, `/karaoke/sung/${name}/${from}`),
+      songs.find(s => s.id === name).tracks.includes("music") ? load(c, `/karaoke/track/${name}/music`) : null, film(`/karaoke/moves/${name}/${from}`)]);
+    if (turn !== loading) return;
+    const t0 = c.currentTime + .15 - at, nodes = [];
+    for (const [data, out, shift] of [[voice, sound.voice, 0], [music, sound.music, info.trackStart[name]]]) {
+      if (!data) continue;
+      const n = c.createBufferSource(), from = at + shift;       // place in this recording
+      if (from >= data.duration) continue;
+      n.buffer = data; n.connect(out); n.start(c.currentTime + .15 + Math.max(0, -from), Math.max(0, from)); nodes.push(n);
+    }
+    moves = moved; playing = {t0, nodes}; $("play").textContent = "Replay"; $("stop").disabled = false; say("");
+  } catch (e) { say(e.message, true); }
+}
+
+async function prepare() { info.state = (await getJson(api + "singer", {song: set.song, voice: set.voice + set.ring})).state; state(); }
+function state() {
+  const s = info.state[key()], busy = typeof s === "number";
+  $("play").disabled = $("again").disabled = busy; $("part").hidden = !busy; if (busy) $("part").value = s;
+  if (busy) say(s ? `Chimera is learning the song: ${s}%` : "Waiting for its turn…");
+  else if (s !== "ready" && s !== "none") say(s, true);
+  else if (s === "none") say("Not prepared with this voice yet. Play prepares it, about 2 minutes.");
+  else if (!playing && !$("say").textContent.startsWith("Loading")) say("Ready");
+}
+async function choose() {
+  halt(); loading++; save(); say(""); ready = Date.now();
+  for (const [box, v] of [["songs", set.song], ["voices", set.voice], ["rings", set.ring]]) for (const b of $(box).children) b.setAttribute("aria-checked", b.dataset.v === v);
+  if (song?.id !== set.song) {
+    const next = await getJson("/karaoke/song/" + set.song); if (next.id !== set.song) return;
+    song = next; syllables = []; marked = [-2, -2]; $("text").textContent = ""; $("text").scrollTop = 0; let last = -1;
+    for (const l of song.lines) {
+      if (l.section !== last) { last = l.section; const h = document.createElement("h3"); h.textContent = song.sections[last].name; $("text").append(h); }
+      const p = document.createElement("p"); $("text").append(p);
+      for (const s of l.syllables) {
+        const e = document.createElement("button"); e.textContent = s.text; e.title = "Sing from here"; if (!s.joined) e.dataset.end = 1; e.onclick = () => play(Math.max(0, s.start * sec() - .4)); p.append(e);
+        syllables.push({...s, e, p});
+      }
+    }
+    syllables.forEach((s, i) => { if (syllables[i + 1]?.start - s.end > .2) { const m = document.createElement("i"); m.textContent = "’"; m.title = "Breath"; s.e.after(m); } });
+  }
+  const up = info.shift[set.song + "/" + set.voice];
+  notes = syllables.flatMap(s => s.notes.map((n, i) => ({t0: n.start * sec(), t1: (n.start + n.len) * sec(), midi: n.pitch + up, text: i ? "" : s.text})));
+  next(0); state();
+  lines.set(song).then(ok => { if (!ok) say("This song has no sheet for the scrolling text."); }).catch(() => {});
+}
+// where we are, once per picture: seconds from bar 1, and the syllable that sounds
+let ended = false, time = null, held = null, at = -1, marked = [-1, -1], line = null;
+function next(i) {                                  // dashed green: the syllable that comes next
+  const on = at; if (marked[0] === on && marked[1] === i) return;
+  syllables.forEach((s, k) => { s.e.className = (k === on ? "on" : k === i ? "next" : k < i ? "done" : "") + (s.e.dataset.end ? " end" : ""); }); marked = [on, i];
+}
+(function tick() {
+  requestAnimationFrame(tick); if (!song) return;
+  time = playing ? sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0 : null; const beat = time / sec();
+  if (playing && beat > song.beats + 2) { halt(); ended = true; }
+  if (!playing) { time = held; at = -1; if (marked[0] !== -1 || marked[1] !== 0) next(0); line = null; return; }
+  at = syllables.findIndex(s => beat >= s.start && beat < s.end);
+  const i = syllables.findIndex(s => s.start > beat); next(i < 0 ? syllables.length : i);
+  const p = syllables[at < 0 ? Math.max(0, i) : at].p, box = $("text");
+  if (p !== line) { line = p; box.scrollTo({top: p.offsetTop - box.clientHeight / 2 + p.offsetHeight / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
+})();
+const behind = background($("va"), $("vb")), lines = text($("lines"), () => ({t: playing ? time : held}), s => $("play").disabled || play(Math.max(0, s - .4)));
+let deep = null;
+function look() {                                   // the video view, or Chimera's own boxes
+  document.querySelector("main").classList.toggle("video", set.view === "video"); for (const b of $("views").children) b.setAttribute("aria-checked", b.dataset.v === set.view);
+  behind.run(set.view === "video");
+  for (const b of $("looks").children) b.setAttribute("aria-checked", b.dataset.v === set.look);
+  $("only").className = set.look; $("flat").hidden = set.look !== "flat"; $("deep").hidden = $("words").hidden = set.look === "flat";
+  if (view && set.look !== "flat" && set.view === "video") deep ??= import("/karaoke/chimera-3d.js").then(m => m.figure($("deep"), $("words"), () => ({...now(), look: set.look, beat: playing ? time / sec() : null}))).catch(e => { console.error(e); say("The 3D singer could not be opened here.", true); });
+}
+const now = () => ({voice: set.voice, ring: !!set.ring, tele: moves, t: time, from: 0, syllable: at < 0 || !playing ? null : {key: at, text: syllables[at].text.replace(/[^\p{L}\p{N}'’]/gu, "")}});
+
+$("play").onclick = $("again").onclick = () => play(); $("stop").onclick = () => { loading++; halt(); state(); };
+const full = () => document.fullscreenElement ? document.exitFullscreen() : $("stage").requestFullscreen().catch(() => {});
+$("full").onclick = full; let quiet = 0; $("stage").onpointermove = () => { $("stage").classList.remove("still"); clearTimeout(quiet); quiet = setTimeout(() => $("stage").classList.add("still"), 2500); };
+$("with").checked = set.with; $("with").onchange = e => { set.with = e.target.checked; save(); levels(); };
+for (const id of ["v-voice", "v-music"]) { const el = $(id), show = () => { el.nextElementSibling.textContent = Math.round(el.value * 100) + "%"; }; el.value = set[id]; show(); el.oninput = () => { set[id] = +el.value; show(); save(); levels(); }; }
+addEventListener("keydown", e => { if (e.key === "f" && !e.ctrlKey && !e.metaKey && !e.altKey && set.view === "video" && e.target.tagName !== "SELECT") full(); if (e.key === " " && !/INPUT|BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); playing ? $("stop").onclick() : $("play").disabled || play(); } });
+
+// As the effect Singer: the picture of this page goes to the Pi's stream server, like the picture of every effect
+let pipe = null;
+async function send() {
+  const picture = (await navigator.mediaDevices.getDisplayMedia({video: {frameRate: 30}, audio: false, preferCurrentTab: true})).getVideoTracks()[0], pc = pipe = new RTCPeerConnection();
+  picture.contentHint = "motion";
+  const out = pc.addTransceiver(picture, {direction: "sendonly", sendEncodings: [{maxBitrate: 8e6, maxFramerate: 30}]});
+  out.setCodecPreferences(RTCRtpSender.getCapabilities("video").codecs.filter(c => c.mimeType === "video/H264"));
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && r(); setTimeout(r, 1500); });
+  const r = await fetch("http://localhost:8889/aw-singer/whip", {method: "POST", headers: {"Content-Type": "application/sdp"}, body: pc.localDescription.sdp}); if (!r.ok) throw new Error("The stream server refused the picture.");
+  await pc.setRemoteDescription({type: "answer", sdp: await r.text()});
+    pipe.out = out.sender; await size();
+}
+async function size() {                             // the VHS look makes the picture as small as this anyway, and has more time for it this way
+  const p = pipe.out.getParameters(); p.degradationPreference = "maintain-resolution"; p.encodings[0].scaleResolutionDownBy = set.small ? 1280 / 704 : 1; await pipe.out.setParameters(p);
+}
+async function streamFps() { let fps = null; if (pipe) (await pipe.getStats()).forEach(s => { if (s.type === "outbound-rtp") fps = Math.round(s.framesPerSecond ?? 0); }); return fps; }
+// As a layer: the visuals below the singer (an effect, or the camera) play behind it, from the Pi's stream server
+let under = null;
+function below(path) {
+  if ((under?.path ?? "") === path) return;
+  under?.pc?.close(); const v = $("under"); v.srcObject = null; v.hidden = !path; under = path ? {path, pc: null} : null;
+  const me = under; if (!me) return;
+  (async () => {                                    // and again when it breaks off, e.g. while the effect below restarts
+    while (under === me) {
+      if (!me.pc || ["failed", "closed", "disconnected"].includes(me.pc.connectionState)) { me.pc?.close(); me.pc = await watch(path).catch(() => null); }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    me.pc?.close();
+  })();
+}
+async function watch(path) {
+  const pc = new RTCPeerConnection(); pc.addTransceiver("video", {direction: "recvonly"});
+  pc.ontrack = e => { $("under").srcObject = e.streams[0] ?? new MediaStream([e.track]); $("under").play().catch(() => {}); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && r(); setTimeout(r, 1000); });
+  const r = await fetch(`http://localhost:8889/${path}/whep`, {method: "POST", headers: {"Content-Type": "application/sdp"}, body: pc.localDescription.sdp});
+  if (!r.ok) { pc.close(); throw new Error("not there yet"); }
+  await pc.setRemoteDescription({type: "answer", sdp: await r.text()});
+  return pc;
+}
+// What it sings is decided by stream.py; here that is followed, and told what happens
+async function follow() {
+  while (pipe?.connectionState !== "connected") { try { pipe?.close(); await send(); } catch (e) { console.error(e); } await new Promise(r => setTimeout(r, 1000)); }
+  setInterval(() => { if (["failed", "closed"].includes(pipe.connectionState)) location.reload(); }, 3000);
+  let turn = null;
+  const step = async () => {
+    const now = await getJson(api + "show", {report: {fps: await streamFps(), turn, start: playing ? Date.now() - 1000 * (sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0) : null, t: playing ? Math.round(time) : null, say: $("say").className ? $("say").textContent : "", ended: ended ? turn : null}}), want = now.set; ended = false;
+    const other = ["song", "voice", "ring"].some(k => set[k] !== want[k]), back = set.back !== want.back, seen = set.look !== want.look, small = set.small !== want.small; Object.assign(set, want); levels(); if (small) size(); if (seen) look();
+    if (back) behind.set(set.back && "/karaoke/video/" + encodeURIComponent(set.back));
+    below(set.below || "");
+    if (other) { held = null; await choose(); }
+    if (turn !== now.turn) {                        // paused: the text and the singer stay where they were
+      turn = now.turn;
+      if (now.playing) { const from = now.from === "held" && held !== null ? held : 0; await play(from); if (playing) held = null; }
+      else { const keep = now.paused ? (playing ? time : held) : null; loading++; halt(); held = keep; state(); }
+    }
+  };
+  for (;;) { try { await step(); } catch {} await new Promise(r => setTimeout(r, 400)); }
+}
+
+try {
+  if (show) { Object.assign(set, (await getJson(api + "show")).set); context(); }
+  [{songs}, info] = await Promise.all([getJson(api + "songs"), getJson(api + "singer")]);
+  if (!songs.some(s => s.id === set.song)) set.song = songs[0].id;
+  for (const s of songs) { const b = document.createElement("button"); b.dataset.v = s.id; b.setAttribute("role", "radio"); b.innerHTML = "<span></span><small></small>"; b.children[0].textContent = s.title; b.children[1].textContent = s.artist; b.onclick = () => { set.song = s.id; choose(); }; $("songs").append(b); }
+  for (const [v, label] of Object.entries(info.voices)) { const b = document.createElement("button"); b.dataset.v = v; b.setAttribute("role", "radio"); b.textContent = label; b.onclick = () => { set.voice = v; choose(); }; $("voices").append(b); }
+  const {videos} = await getJson(api + "videos");
+  for (const v of videos) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name.replace(/\.\w+$/, ""); $("back").append(o); }
+  if (set.back === null || set.back && !videos.some(v => v.name === set.back)) set.back = videos.find(v => v.name.includes("(no logo)"))?.name ?? "";
+  const back = () => behind.set(set.back && "/karaoke/video/" + encodeURIComponent(set.back)); $("back").value = set.back; if (set.back) back(); look();
+  $("back").onchange = e => { set.back = e.target.value; save(); back(); };
+  for (const b of $("views").children) b.onclick = () => { set.view = b.dataset.v; save(); look(); };
+  for (const b of $("looks").children) b.onclick = () => { set.look = b.dataset.v; save(); look(); };
+  for (const b of $("rings").children) b.onclick = () => { set.ring = b.dataset.v; choose(); };
+  await choose();
+  view = await import("/karaoke/chimera-view.js"); view.head($("head"), now); view.head($("flat"), now, true); look(); view.pitch($("pitch"), now, () => notes);
+  if (show) follow();
+  setInterval(async () => { try { const before = info.state[key()]; info = await getJson(api + "singer"); if (info.state[key()] !== before || typeof before === "number") state(); } catch { say("No connection to the Pi.", true); } }, 1500);
+} catch (e) { say("No connection to the Pi. Reload the page.", true); }
+</script>
+</body>
+</html>

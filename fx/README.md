@@ -53,11 +53,9 @@ must be running.
   clean one over `RESET_FADE` seconds) and mixes the moshed and clean pictures using the person's outline. In person mode, `TRAIL` keeps the mosh
   visible where the person has just been. `QUALITY=3`, `CORRUPT=0`.
 - **snapshot_trail.py:** the person leaves a trail behind, in one of four styles; see "Trail" below.
-- **Video trail (`video_trail.py`, task `video-trail`; rebuilt 2026-12-11):** the live person, cut out, on top of a looped video, with the
-  same trail as Trail and all its settings (it runs `snapshot_trail.py` with the video as the room). Own settings: `video=<file in ~/Videos>`
-  (default `newest`), `sound=on|off`, `delay=400` (ms the sound waits for the picture). The sound is off in a preview and under the karaoke.
-  Everything behind the person is replaced, also what they hold. `fxlib.VideoLoop` plays the video at the camera size (704×474), from a
-  video from its stream-ready version in ~/Videos/streaming (`source/streaming.py`), made first if there is none.
+- **Over a Source video:** while the Source box plays a video or YouTube, every person effect is sent as a layer (only the
+  person and what the effect changed; the rest see-through) and the projector lays it over the sharp video; see docs/stage-plan.md.
+  Video trail (removed 2026-12-14) did this before, for Trail only.
 - **fxlib.py:** the shared parts: person outline, region blending (`mask_roi`, `blend`: OpenCV, only around the
   person), ntsc-rs as a per-frame filter (used by `vhs.py`), stream output, and the camera → Hailo → effect loop. The Hailo helpers come from `../panasonic/aw_seg8_stream.py`, so its thresholds apply here too.
 
@@ -75,8 +73,8 @@ vis preview off
 
 | Running | Preview | How |
 |---|---|---|
-| trail, video-trail, mosh-person, body-swap, blocked | any of these five | Inside the running effect, sharing its Hailo outlines (`fxlib.Live`), on /aw-preview, at most 10 fps. Start changes into it without a restart. |
-| feed, mosh, echo | anything | A program of its own on its normal stream. `from-preview` keeps it, so the projector switches at once (video-trail restarts, to get its sound). |
+| trail, mosh-person, body-swap, blocked | any of these four | Inside the running effect, sharing its Hailo outlines (`fxlib.Live`), on /aw-preview, at most 10 fps. Start changes into it without a restart. |
+| feed, mosh, echo | anything | A program of its own on its normal stream. `from-preview` keeps it, so the projector switches at once. |
 | anything | mosh, echo | Same. |
 | a Hailo script or person effect | one with another Hailo model | Not possible: only one program can open the Hailo. |
 
@@ -86,7 +84,7 @@ slow by itself then: 60-120 ms per frame, against about 33 ms for mosh-person; s
 
 ## Changing effect without a restart
 
-Trail, video-trail, mosh-person, body-swap and blocked use the same Hailo model and the same stream, /aw-person, so the running
+Trail, mosh-person, body-swap and blocked use the same Hailo model and the same stream, /aw-person, so the running
 program changes from one into another in about 0.2 s; the projector, karaoke and VHS look carry on. `vis start` does this by itself;
 `vis switch <task> [name=value ...]` does only that and leaves karaoke and the look alone. Every other change of effect
 is a restart. A new person effect: a script with `DEFAULTS`, `parse_settings` and `make_effect` like `body_swap.py`, added
@@ -188,7 +186,7 @@ vis start mosh-background bg_trail=5 corrupt=4000   # shorter trail, blocks brea
 vis start mosh-person quality=12 ntsc               # settings and the VHS look together
 ```
 
-Change settings while the effect runs, without a restart (`mosh-person` and `video-trail`):
+Change settings while the effect runs, without a restart (`mosh-person`):
 
 ```
 vis set area=inside                # another area

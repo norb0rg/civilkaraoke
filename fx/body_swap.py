@@ -10,7 +10,7 @@ View on your PC at:
   http://192.168.1.18:8889/aw-person
 
 Made after a clip the user liked (~/Videos/ScreenRecording_12-09-2026 16-43-44_1.mov), studied frame by frame. All cuts
-have the shape of the person, there are no boxes, and they move mostly sideways, with a little up and down. One of these at a time:
+have the shape of the person, there are no boxes, and they move only sideways (UP_DOWN), in small jumps by default (GLIDE=0). One of these at a time:
   normal   the person themself, for a share of the time (NORMAL)
   window   the outline shows the picture from further to the side: half of the person, or only the room
   leave    a cut-out filled with room slides off the person, or onto them; the person shows around it
@@ -45,13 +45,14 @@ DEFAULTS = SimpleNamespace(
     SHORTEST=1.5,      # each thing that happens lasts at least this many seconds
     LONGEST=5.0,       # and at most this many; how long is drawn anew each time
     NORMAL=30,         # % of the changes that go back to the normal person
-    GLIDE=70,          # % of the changes that glide; the others jump
-    SHIFT=100,         # how far to the side things move, in %; 100 = about the width of the person
+    GLIDE=0,           # % of the changes that glide; the others jump (sideways jitter)
+    SHIFT=40,          # how far to the side things move, in %; 100 = about the width of the person
     BACK=3.0,          # how many seconds back the past goes at most
     LAYERS=3,          # how many upright sections go their own way at most; 0 = none
     LAYER_SIZE=25,     # how wide they are, in % of the person's width; they vary around this
 )
 CHOICES = {"WHERE": ("inside", "outside")}
+UP_DOWN = False        # True = things also move a little up and down; off: only sideways (the user found up and down looked fake)
 MIN_AREA = 1500        # pixels; smaller person outlines are ignored (false detections)
 SMALL_HOLE = 0.03      # holes in an outline up to this share of its size are filled
 MAX_BACK = 10.0        # seconds of pictures that are kept at most (about 35 MB a second)
@@ -114,7 +115,7 @@ class Motion:
     def __init__(self, start, length, glitches, jump=0.0):
         """glitches: how many bursts a second, on average. jump: how far the new places are, as a share of the person's
         width; 0 = it glides."""
-        self.start, self.length = start, length
+        self.start, self.length, self.jumps = start, length, bool(jump)
         # Uneven speed: smooth noise, slow at both ends, added up to the way covered so far (0..1).
         points = max(16, min(int(length * 20), 400))
         calm = max(3, int(points * min(0.25, 0.3 / length)))
@@ -132,7 +133,7 @@ class Motion:
             at = _rng.choice(fits) + _rng.normal() * 0.3 if _rng.random() < 0.65 else start + _rng.uniform(0, length)
             for _ in range(int(_rng.integers(1, 5))):
                 till = at + slow * _rng.uniform(0.04, 0.13)
-                up = _rng.normal() * 0.05 if _rng.random() < 0.5 else 0.0
+                up = _rng.normal() * 0.05 if UP_DOWN and _rng.random() < 0.5 else 0.0
                 self.glitches.append((at, till, _rng.normal() * far, up))
                 at = till
         self.places = [(start, 0.0, 0.0)]      # (from when, x, y)
@@ -142,17 +143,19 @@ class Motion:
             if at >= start + length:
                 break
             home = _rng.random() < 0.2
-            self.places.append((at, 0.0, 0.0) if home else (at, _rng.normal() * jump, _rng.normal() * 0.04))
+            self.places.append((at, 0.0, 0.0) if home else (at, _rng.normal() * jump, _rng.normal() * 0.04 if UP_DOWN else 0.0))
 
     def at(self, now):
         """(way covered 0..1, x, y): x and y come on top, as shares of the person's width and height."""
         t = min(max((now - self.start) / self.length, 0.0), 1.0)
         way = float(np.interp(t * (len(self.way) - 1), np.arange(len(self.way)), self.way))
         fade = min(1.0, 4 * t, 4 * (1 - t))    # no sway at the ends, so that the next one can go on from there
+        if self.jumps:                         # a jitter does not sway in between: it stays put until the next jump
+            fade = 0.0
         x, y = (fade * sum(size * np.sin(2 * np.pi * turns * (now - self.start) + begin) for size, turns, begin in waves)
                 for waves in self.sway)
         _, px, py = next(place for place in reversed(self.places) if place[0] <= now or place is self.places[0])
-        x, y = x + px, y + py
+        x, y = x + px, (y + py if UP_DOWN else 0.0)
         for begin, end, gx, gy in self.glitches:
             if begin <= now < end:
                 return way, x + gx, y + gy
@@ -198,7 +201,7 @@ class Scene:
 
         if self.kind == "window":
             far = side * reach * (_rng.uniform(0.2, 0.55) if _rng.random() < 0.5 else _rng.uniform(0.8, 1.2))
-            rise = _rng.uniform(-0.18, 0.18) if _rng.random() < 0.4 else 0.0
+            rise = _rng.uniform(-0.18, 0.18) if UP_DOWN and _rng.random() < 0.4 else 0.0
             moved, up = ((0.0, far), (0.0, rise)) if glide else ((far, far), (rise, rise))
             if _rng.random() < 0.4:            # back to the person instead of away
                 moved, up = moved[::-1], up[::-1]
@@ -254,7 +257,7 @@ class Section:
         self.place = (begin, begin + (_rng.uniform(-0.35, 0.35) if glide and _rng.random() < 0.6 else 0.0))
         reach, side = s.SHIFT / 100, _rng.choice([-1, 1])
         self.delay = 0.0
-        self.rise = _rng.uniform(-0.15, 0.15) if _rng.random() < 0.4 else 0.0
+        self.rise = _rng.uniform(-0.15, 0.15) if UP_DOWN and _rng.random() < 0.4 else 0.0
         if self.kind == "shift":
             move = side * reach * _rng.uniform(0.15, 0.6)
         elif self.kind == "room":

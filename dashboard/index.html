@@ -42,6 +42,8 @@
   #src-group h2 .state { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--accent); }
   #src-body { margin-bottom: 14px; }
   .fold:hover { color: var(--text); }
+  h2.title:has(#pv-toggle) { display: flex; align-items: center; }
+  #pv-toggle::after { content: none; }
   .fold::after { content: ""; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .fold[aria-expanded=true]::after { margin-top: 4px; transform: rotate(-135deg); }
   .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 20px; }
@@ -201,7 +203,7 @@
 <body>
 <header>
   <h1>vis</h1>
-  <nav><a href="/" aria-current="page">Visuals</a><a href="/karaoke">Karaoke</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/videos">Videos</a></nav>
+  <nav><a href="/" aria-current="page">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/videos">Videos</a></nav>
   <div id="status">connecting…</div>
   <div id="busy"></div>
 </header>
@@ -239,19 +241,22 @@
       </div>
       <p class="hint" id="mode-hint"></p>
       <div id="src-group">
-        <h2>Source <span class="state" id="src-state"></span><button type="button" class="fold" id="src-fold"></button></h2>
+        <h2>Source <button type="button" class="i" aria-label="About Source" data-info="Where the picture comes from: the camera, a saved video from ~/Videos (in a loop, with Pause and Restart), or a YouTube video or live stream. Trail, Blocked, Body swap and Mosh person lie over it with the person from the camera, and Chimera on top; Mosh and Echo still cover it. Follows Hold and Live: in Live a change plays at once, in Hold it waits for Start.">i</button><span class="state" id="src-state"></span><button type="button" class="fold" id="src-fold"></button></h2>
         <div class="rows" id="src-body">
-        <div class="opt"><label>Picture from</label><button type="button" class="i" aria-label="About the source" data-info="Where the picture comes from: the camera, a saved video from ~/Videos (in a loop), or a YouTube video or live stream (480p). Trail lies over it, with the person from the camera; the other effects still show the camera. Follows Hold and Live like the rest: in Live a change plays at once, in Hold it waits for Start.">i</button>
+        <div class="opt"><label>Picture from</label><span></span>
           <div class="wide modes" role="radiogroup" aria-label="Picture from" id="src-kind">
             <button type="button" role="radio" data-v="camera">Camera</button><button type="button" role="radio" data-v="video">Saved video</button><button type="button" role="radio" data-v="youtube">YouTube</button>
           </div></div>
         <div class="opt" id="src-video-row"><label for="src-video">Video</label><span></span><select class="wide" id="src-video"></select></div>
+        <div class="opt" id="src-play-row"><span></span><span></span><div class="wide row"><button type="button" class="act" id="srcplay">⏸ Pause</button><button type="button" class="act" id="srcagain">↻ Restart</button></div></div>
         <div class="opt" id="src-link-row"><label for="src-link">Video</label><span></span><select class="wide" id="src-link"></select></div>
         <div class="opt" id="src-sound-row"><label for="src-sound">Sound</label><button type="button" class="i" aria-label="About the sound" data-info="The video's own sound. Changing it starts the video again.">i</button><input type="checkbox" class="wide" id="src-sound"></div>
         <div class="opt" id="src-out-row"><label>Sound from</label><button type="button" class="i" aria-label="About where the sound plays" data-info="The Pi: its HDMI sound, to the projector. This computer: the sound comes in the stream to this page, and the Pi does no sound work; keep this page open.">i</button>
           <div class="wide modes" role="radiogroup" aria-label="Sound from" id="src-out"><button type="button" role="radio" data-v="pi">The Pi</button><button type="button" role="radio" data-v="pc">This computer</button></div></div>
         <div class="opt" id="src-delay-row"><label for="src-delay">Sound delay</label><button type="button" class="i" aria-label="About the delay" data-info="How long the sound waits, so that it fits the picture on the projector. From the Pi it starts the video again; from this computer it changes at once, so move it while you watch and listen. Below: how late the sound arrives here, as this page measures it.">i</button><input type="range" id="src-delay" min="0" max="1500" step="20"><output id="src-delay-v"></output></div>
         <div class="opt" id="src-heard-row"><span></span><span></span><span class="wide rec" id="src-heard"></span></div>
+        <div class="opt" id="src-layout-row"><label>Projector</label><button type="button" class="i" aria-label="About the projector layout" data-info="How the projector shows a Source video with the effect on top. Full: the video whole, as wide as the projector, the camera's 4:3 picture in the middle (you and your trail lie on the video). 4:3: the camera's shape, the video filling it, cut at the sides. The preview shows the same. Changes at once.">i</button>
+          <div class="wide modes" role="radiogroup" aria-label="Projector layout" id="src-layout"><button type="button" role="radio" data-v="full">Full</button><button type="button" role="radio" data-v="camera">4:3</button></div></div>
       </div>
       </div>
       <div id="groups"></div>
@@ -259,8 +264,7 @@
     <details class="box" id="box-opts">
       <summary>Visual settings <span id="opts-state"></span></summary>
       <div id="opts" class="rows"></div>
-      <div class="row"><button class="act" id="again" hidden>↻ Sing from the start</button><button class="act" id="defaults">Reset to defaults</button><span id="sets"></span></div>
-      <p class="hint" id="heard" role="status"></p>
+      <div class="row"><button class="act" id="defaults">Reset to defaults</button><span id="sets"></span></div>
     </details>
     <details class="box" id="box-sing">
       <summary>Chimera <span id="sing-state"></span></summary>
@@ -287,7 +291,7 @@
       <div><p><span>Time</span><b id="clock">--:--</b></p></div>
     </div>
     <section>
-      <h2 class="title" id="pv-title">Preview</h2>
+      <h2 class="title"><span id="pv-title">Preview</span><button type="button" class="fold" id="pv-toggle"></button></h2>
       <p id="note" role="status"><i></i><span></span></p>
       <div class="preview" id="preview">nothing running</div>
     </section>
@@ -308,6 +312,7 @@
 <div id="tip" role="tooltip" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
+let stageLayout = "full";                                    // the projector with a Source video: "full" or "camera" (4:3)
 let config, selected = "feed", picked = false, running = [], projectorOn = false, lookOn = null, karaokeOn = null, singerOn = null, source = null, previewSrc = "";
 
 // Options are remembered per effect; empty = the script's default.
@@ -453,7 +458,7 @@ const MODES = {                                              // shown in the (i)
   "Hold": "Changes wait until you press Start.",
   "Hold preview": "Pick an effect or change its settings to see it in the preview. The projector keeps the old one until you press " +
            "Start. Source, Karaoke, Chimera and VHS look are not previewed; they also wait for Start.",
-  "Live": "Source, Visual settings, karaoke, Chimera and VHS look change at once, sliders when you let go. So does picking another effect, when it can take over without a restart: Trail, Video trail, " +
+  "Live": "Source, Visual settings, karaoke, Chimera and VHS look change at once, sliders when you let go. So does picking another effect, when it can take over without a restart: Trail, " +
           "Mosh person / background, Body swap and Blocked can change into each other. The rest wait for Start.",
 };
 const MODE_SHORT = {                                         // shown next to the keys
@@ -501,7 +506,7 @@ const changesInPlace = id => !!(task(effectNow())?.person && task(id).person) &&
 // Does Start interrupt the projector? Not from the camera (it shows until the effect is there), not to the plain
 // camera, and not when the effect runs as a preview already.
 const needsRestart = id => { const now = effectNow();
-  return !!now && now !== "feed" && id !== "feed" && (id !== now || outdated) && !changesInPlace(id) && !(previewOn?.task === id && id !== "video-trail"); };
+  return !!now && now !== "feed" && id !== "feed" && (id !== now || outdated) && !changesInPlace(id) && previewOn?.task !== id; };
 // Two tasks with different Hailo models can't run next to each other.
 function blocked() {
   const a = task(effectNow()), b = task(selected);
@@ -587,11 +592,13 @@ function singerChanged() {
   if (sing.on || singerOn) { if (mode === "live") sendSing(); else pending.sing = true; }
   renderStates();
 }
+function singKeys() { for (const b of $("o-sing-on")?.children || []) b.setAttribute("aria-checked", (b.dataset.v === "on") === !!sing.on); }
 function renderSing() {
-  $("sing").innerHTML = row("sing-on", "Sing", config.info.singer, `<input type="checkbox" class="wide" id="o-sing-on">`) +
+  $("sing").innerHTML = row("sing-on", "Chimera", config.info.singer, `<div class="wide modes" role="radiogroup" aria-label="Chimera" id="o-sing-on">` +
+      `<button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="on">On</button></div>`) +
     config.singer.map(p => paramRow(p, sing, "sing-")).join("");
-  $("o-sing-on").checked = !!sing.on;
-  $("o-sing-on").onchange = e => { sing.on = e.target.checked; singerChanged(); };
+  singKeys();
+  for (const b of $("o-sing-on").children) b.onclick = () => { if (b.disabled || (b.dataset.v === "on") === !!sing.on) return; sing.on = b.dataset.v === "on"; singKeys(); singerChanged(); };
   for (const b of $("sing").querySelectorAll("[data-key]")) b.onclick = () => {
     if (b.getAttribute("aria-checked") === "true") return;
     sing[b.dataset.key] = b.dataset.value; renderSing(); singerChanged();
@@ -606,13 +613,13 @@ function renderSing() {
   }
 }
 function syncSing(s) {   // show whether it is really on, unless a change is on its way
-  $("o-sing-on").disabled = !!s.busy;
+  for (const b of $("o-sing-on").children) b.disabled = !!s.busy;
   singing = s.singing || null;
   $("singplay").disabled = !!s.busy || !s.singerOn || singing === "playing";
   $("singpause").disabled = !!s.busy || singing !== "playing";
   $("singagain").disabled = !!s.busy || !s.singerOn;
   if (s.busy || pending.sing || queue.sing || Date.now() - singChanged < 3000 || !!sing.on === !!s.singerOn) return;
-  sing.on = !!s.singerOn; $("o-sing-on").checked = sing.on; saveSing();
+  sing.on = !!s.singerOn; singKeys(); saveSing();
 }
 let singing = null;                                          // ready (loaded, at the start), playing or paused
 const singDo = what => api("/karaoke/api/show", {do: what}).then(poll);
@@ -624,18 +631,30 @@ const saveSrc = () => localStorage.setItem("vis-source", JSON.stringify(src));
 function renderSrc() {
   for (const b of $("src-kind").children) b.setAttribute("aria-checked", b.dataset.v === src.kind);
   $("src-video-row").hidden = src.kind !== "video"; $("src-link-row").hidden = src.kind !== "youtube";
+  // Pause and Restart: only for the saved video that really plays now
+  const playing = source?.kind === "video" && src.kind === "video" && source.what === src.video;
+  $("src-play-row").hidden = !playing;
+  $("srcplay").textContent = source?.paused ? "▶ Play" : "⏸ Pause";
   $("src-sound-row").hidden = src.kind === "camera";
   $("src-out-row").hidden = $("src-delay-row").hidden = src.kind === "camera" || !src.sound;
   $("src-heard-row").hidden = $("src-out-row").hidden || src.output !== "pc";
   for (const b of $("src-out").children) b.setAttribute("aria-checked", b.dataset.v === src.output);
   $("src-delay").value = src.delay; $("src-delay-v").textContent = src.delay + " ms";
+  $("src-layout-row").hidden = src.kind === "camera";
+  for (const b of $("src-layout").children) b.setAttribute("aria-checked", b.dataset.v === stageLayout);
   $("src-body").hidden = !listOpen.Source;
   $("src-fold").textContent = listOpen.Source ? "Hide" : "Show"; $("src-fold").setAttribute("aria-expanded", listOpen.Source);
   srcState();
 }
+async function srcDo(word) {      // pause, play or restart the saved video: at once, also in Hold
+  $("srcplay").disabled = $("srcagain").disabled = true;
+  try { await api("/api/source-control", {do: word}); } finally { $("srcplay").disabled = $("srcagain").disabled = false; poll(); }
+}
+$("srcplay").onclick = () => srcDo(source?.paused ? "play" : "pause");
+$("srcagain").onclick = () => srcDo("restart");
 function srcState() {
   const now = source ? (source.kind === "youtube" ? (config?.youtube.find(([, url]) => url === source.what)?.[0] ?? "YouTube") : source.what) : "";
-  $("src-state").textContent = (now ? "· " + now : "") + (pending.src ? " · waits for Start" : "");
+  $("src-state").textContent = (now ? "· " + now : "") + (source?.paused ? " · paused" : "") + (pending.src ? " · waits for Start" : "");
 }
 function sendSrc() {
   pending.src = false;
@@ -670,6 +689,11 @@ $("src-sound").checked = !!src.sound; $("src-sound").onchange = e => { src.sound
 for (const b of $("src-out").children) b.onclick = () => { if (src.output === b.dataset.v) return; src.output = b.dataset.v; srcChanged(); };
 $("src-delay").oninput = e => { src.delay = +e.target.value; $("src-delay-v").textContent = src.delay + " ms"; saveSrc(); srcSound.delay(); };
 $("src-delay").onchange = () => { if (src.output === "pi") srcChanged(); };   // from the Pi the video starts again with it; here it is live
+for (const b of $("src-layout").children) b.onclick = () => {
+  if (stageLayout === b.dataset.v) return;
+  stageLayout = b.dataset.v; renderSrc(); renderPreview();
+  applying("Changing the projector layout…", () => api("/api/layout", {layout: stageLayout}));
+};
 $("src-fold").onclick = () => { listOpen.Source = !listOpen.Source; localStorage.setItem("vis-lists", JSON.stringify(listOpen)); renderSrc(); };
 
 // Source with "Sound from: This computer": the sound comes with /aw-source over WebRTC (audio only), held back here
@@ -710,13 +734,11 @@ setInterval(async () => {
 }, 1000);
 
 let stepFps = {};
-const AGAIN = {"video-trail": "Play from the start"};
 const fpsText = v => v == null ? "" : ` · ${Math.round(v)} fps`;
 function renderStates() {   // shown on the closed boxes too
   $("kar-state").textContent = (kar.on ? "on" : pending.kar ? "off" : "") + (pending.kar ? " · waits for Start" : fpsText(stepFps.karaoke));
   $("sing-state").textContent = (sing.on ? (singerOn && singing ? singing : "on") : pending.sing ? "off" : "") + (pending.sing ? " · waits for Start" : fpsText(stepFps.singer));
   $("look-state").textContent = (look !== "off" || pending.look ? look : "") + (pending.look ? " · waits for Start" : fpsText(stepFps.vhs));
-  $("again").hidden = !AGAIN[selected] || !running.includes(selected); $("again").textContent = "↻ " + (AGAIN[selected] || "");
   $("opts-state").textContent = pending.opts ? "changed · waits for Start" : "";
   srcState();
   // The lamps show what is really on. Projector "ready" = the switch is on, but there is nothing to show yet.
@@ -738,35 +760,6 @@ for (const b of document.querySelectorAll("details.box")) {
   b.open = !!boxes[b.id];
   b.addEventListener("toggle", () => { boxes[b.id] = b.open; localStorage.setItem("vis-boxes", JSON.stringify(boxes)); hideTip(); });
 }
-
-// Video trail with "Sound from: This computer": this page plays the sound of the video. The effect says when the video started by
-// the Pi's clock; how far this computer's clock is off is measured. Small differences are caught up by playing a little faster or slower.
-const va = new Audio(); let vaWish = false, vaBusy = false, vaText = "", vaClock = null;
-addEventListener("pointerdown", () => vaWish && va.src && va.paused && va.play().catch(() => {}));
-async function videoSoundStep() {
-  const a = Date.now(), {sound, time} = await (await fetch("/api/video-sound", {cache: "no-store"})).json(), b = Date.now();
-  if (!vaClock || b - a <= vaClock.trip || b - vaClock.at > 30000) vaClock = {trip: b - a, at: b, shift: time - (a + b) / 2};
-  if (!vaWish || !sound) { va.pause(); return ""; }
-  const url = new URL("/karaoke/video/" + encodeURIComponent(sound.video), location).href;
-  if (va.src !== url) va.src = url;
-  if (va.error) { va.removeAttribute("src"); return "No sound here: this browser can't play the sound of this video."; }
-  const should = () => (Date.now() + vaClock.shift - sound.start - sound.delay) / 1000;      // where the sound must be now
-  if (should() < 0 || should() > va.duration) { va.pause(); return "Waiting for the video to start…"; }
-  const wrong = va.currentTime - should();
-  if (va.paused || Math.abs(wrong) > .4) { va.currentTime = should(); va.playbackRate = 1; }
-  else va.playbackRate = Math.abs(wrong) < .03 ? 1 : 1 - Math.max(-.05, Math.min(.05, wrong / 2));
-  if (va.paused) try { await va.play(); } catch (e) { return e.name === "NotAllowedError" ? "Click anywhere on this page to hear it." : "Loading the sound…"; }
-  if (!vaWish) va.pause();
-  return "Playing on this computer";
-}
-setInterval(async () => {
-  vaWish = running.includes("video-trail") && optsOf("video-trail").output === "pc";
-  if (!vaWish) va.pause();
-  if (vaBusy || (!vaWish && !vaText)) return;
-  vaBusy = true;
-  try { vaText = vaWish ? await videoSoundStep() : ""; } catch { vaText = "No sound here: the Pi doesn't answer."; } finally { vaBusy = false; }
-  $("heard").textContent = selected === "video-trail" ? vaText : "";
-}, 500);
 
 // Singer with "Sound from: This computer": this page plays the song, in step with the projector
 let heard = null, heardText = "";
@@ -853,6 +846,21 @@ function change(text, path, body) {
   return applying(text, () => api(path, body));
 }
 
+// The preview can be turned off: then no stream comes to this page, which saves the Pi and the Wi-Fi a little. Remembered.
+let previewHidden = localStorage.getItem("vis-preview-off") === "1";
+function renderPreviewToggle() {
+  const b = $("pv-toggle");
+  b.textContent = previewHidden ? "Turn on" : "Turn off";
+  b.setAttribute("aria-label", previewHidden ? "Turn the preview on" : "Turn the preview off");
+  b.setAttribute("aria-pressed", String(previewHidden));
+}
+$("pv-toggle").onclick = () => {
+  previewHidden = !previewHidden;
+  localStorage.setItem("vis-preview-off", previewHidden ? "1" : "0");
+  renderPreviewToggle(); renderPreview();
+};
+renderPreviewToggle();
+
 function renderPreview() {
   const effect = effectNow(), justCamera = mode === "preview" && selected === "feed" && effect;
   const base = source ? {id: "source", label: source.kind === "youtube" ? "YouTube" : "Video", stream: "aw-source"} : null;
@@ -861,10 +869,20 @@ function renderPreview() {
   const wanted = !t ? [] : previewOn ? [previewOn.stream] :
     [lookOn === t.id && "aw-vhs", singerOn === t.id && "aw-singer", karaokeOn === t.id && "aw-karaoke", t.stream].filter(Boolean);
   const stream = switching ? null : wanted.find(s => up[s]);
-  const src = stream ? `${location.protocol}//${location.hostname}:8889/${stream}/` : "";
+  // With a Source video the projector is the stage (video + the effect on top); the preview draws the same (stage.html).
+  const staged = !!source && !previewOn && stream;
+  // Chimera over a Source video is its own layer on top (drawn on black, laid on as light), as on the projector
+  const chimera = staged && singerOn === t.id && up["aw-singer"] ? "aw-singer" : "";
+  const below = !staged ? stream : (chimera ? [karaokeOn === t.id && "aw-karaoke", t.stream].filter(Boolean).find(s => up[s]) || t.stream : stream);
+  const src = !stream ? "" : staged ? `/stage?video=aw-source&layer=${below === "aw-source" ? "" : below}&chimera=${chimera}&layout=${stageLayout}` :
+    `${location.protocol}//${location.hostname}:8889/${stream}/`;
   const text = switching || (t ? `Starting ${t.label}…` : "nothing running");
   $("pv-title").textContent = !t ? "Preview" : `Preview: ${t.label}` + (previewOn && t.id === effect ? " with your changes" : "") +
     (t.id !== effect || previewOn ? " (not on the projector)" : "");
+  if (previewHidden) {
+    if (previewSrc !== "off") { previewSrc = "off"; $("preview").innerHTML = "The preview is off (Turn on shows it again). The projector is not affected."; }
+    return;
+  }
   const shown = src ? src + " " + up[stream] : text;         // with the process id: a restarted effect is opened anew
   if (shown === previewSrc) return;
   previewSrc = shown;
@@ -880,15 +898,20 @@ function stamp(seconds) {                                    // 2026-12-10 16:02
 }
 
 let terminalShown = "";
-function renderTerminal(lines) {                             // newest at the bottom, as in a real one, so tracebacks read normally
+function renderTerminal(lines) {                             // newest at the top; each message keeps its own lines in order
   const key = lines.map(l => l.id + "x" + l.times).join();
   if (key === terminalShown && key) return;
   terminalShown = key;
-  const el = $("terminal"), atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-  el.innerHTML = lines.map(l => `<span class="dim">${clockTime(l.time)}</span> <span class="src">${esc(l.source)}</span> ` +
+  const el = $("terminal"), atTop = el.scrollTop <= 8;
+  const groups = [];                                         // a traceback: lines of one source in the same second stay together
+  for (const l of lines) {
+    const last = groups[groups.length - 1];
+    if (last && last[0].source === l.source && Math.floor(last[0].time) === Math.floor(l.time)) last.push(l); else groups.push([l]);
+  }
+  el.innerHTML = groups.reverse().flat().map(l => `<span class="dim">${clockTime(l.time)}</span> <span class="src">${esc(l.source)}</span> ` +
     `<span${/error|exception|fail|fatal|unexpectedly/i.test(l.text) && !l.text.startsWith(" ") ? ' class="bad"' : ""}>${esc(l.text)}</span>` +
     (l.times > 1 ? ` <span class="dim">×${l.times}</span>` : "")).join("\n") || `<span class="dim">No errors since the dashboard started.</span>`;
-  if (atEnd) el.scrollTop = el.scrollHeight;                 // stay put when scrolled up to read
+  if (atTop) el.scrollTop = 0;                               // stay put when scrolled down to read
 }
 
 async function poll() {
@@ -896,6 +919,7 @@ async function poll() {
     const s = await (await fetch("/api/state")).json();
     running = s.running; projectorOn = s.projector; lookOn = s.lookOn; karaokeOn = s.karaokeOn; singerOn = s.singerOn;
     if (JSON.stringify(source) !== JSON.stringify(s.source)) source = s.source;
+    if (s.layout && s.layout !== stageLayout && !s.busy) stageLayout = s.layout;
     syncSrc(s);
     busy = !!s.busy; outdated = s.outdated; previewOn = s.preview; up = s.up;
     if (!busy) switching = null;
@@ -949,7 +973,6 @@ function startLive() {
   setNote("busy", `Changing to ${task(selected).label}…`);
   whenFree("opts", () => { if (changesInPlace(selected)) startNow(); else setNote("idle"); });
 }
-$("again").onclick = () => applying("Starting the video again…", () => api("/api/again", {}));
 $("defaults").onclick = () => { const {area, style} = optsOf(selected); saved[selected] = {...(area && {area}), ...(style && {style})}; save(); renderOpts(); optsChanged(); };
 $("stop").onclick = () => change("Stopping…", "/api/stop", {what: "effects"});
 $("stopall").onclick = () => {           // everything on top of the camera, and no effect is chosen any more; the camera stays on

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>karaoke</title>
+<style>
+  @font-face { font-family: Gloock; src: url(/karaoke/fonts/Gloock-Regular.ttf); }
+  @font-face { font-family: Dela; src: url(/karaoke/fonts/DelaGothicOne-Regular.ttf); }
+  @font-face { font-family: Syne; src: url(/karaoke/fonts/Syne.ttf); font-weight: 400 800; }
+  :root { --bg: #111214; --panel: #1a1c1f; --line: #2a2d31; --text: #e6e6e6; --dim: #8b9097; --accent: #e040fb; --ok: #3ddc84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
+  nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
+  #where { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; padding: 20px; }
+  @media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } }
+  h2 { font-size: 12px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
+  aside section { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  aside section:last-child { border: 0; }
+  #frame { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; background: #000; border-radius: 3px; }
+  #map { position: relative; display: flex; gap: 2px; height: 34px; margin: 10px 0 14px; }
+  #map button { flex: 1 1 0; min-width: 0; padding: 0 6px; border: 0; border-radius: 2px; background: #25282c; color: var(--dim); font: inherit; font-size: 12px;
+                text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+  #map button:hover { background: #32363b; color: var(--text); } #map .now { color: var(--text); background: #3a3e44; }
+  #needle { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); pointer-events: none; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.act { padding: 9px 13px; border-radius: 5px; border: 1px solid #454a51; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; background: #2b2e33; }
+  button.act:hover:not(:disabled) { filter: brightness(1.2); } button:disabled { opacity: .45; cursor: default; }
+  button.act.go { background: #1d4030; border-color: #35704f; color: #a5e3bf; min-width: 96px; }
+  button.act.halt { background: #432626; border-color: #764140; color: #ecb3b1; }
+  .right { margin-left: auto; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .pick { display: grid; gap: 6px; }
+  .pick button { display: block; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text);
+                 font: inherit; text-align: left; cursor: pointer; }
+  .pick button:hover { border-color: #5d646e; } .pick [aria-checked=true] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+  .pick small { display: block; color: var(--dim); }
+  #styles button { padding: 12px 14px; } #styles b { display: block; font-size: 25px; line-height: 1.15; font-weight: 400; }
+  #styles [data-v=ash] { background: #080c0f; } #styles [data-v=ash] b { font-family: Gloock; color: #ffb27a; }
+  #styles [data-v=poster] { background: #dfe3e1; color: #101314; } #styles [data-v=poster] b { font-family: Dela; font-size: 22px; color: #ff3a12; } #styles [data-v=poster] small { color: #43494b; }
+  #styles [data-v=mirrors] { background: #0c0818; } #styles [data-v=mirrors] b { font-family: Syne; font-weight: 800; color: #fff; text-shadow: 3px 0 #4a58ff, -3px 0 #ff3e7d; }
+  .set { display: grid; grid-template-columns: 92px minmax(0, 1fr) 64px; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; }
+  .set output { text-align: right; font-variant-numeric: tabular-nums; } input[type=range] { width: 100%; accent-color: var(--accent); }
+  .keys { display: flex; } .keys button { flex: 1; padding: 6px 8px; border: 1px solid #454a51; margin-left: -1px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .keys button:first-child { border-radius: 5px 0 0 5px; margin: 0; } .keys button:last-child { border-radius: 0 5px 5px 0; } .keys [aria-checked=true] { background: #5d646e; color: #fff; }
+  .hint { color: var(--dim); font-size: 12px; margin: 8px 0 0; } #error { color: #ff6b6b; } #error:empty { display: none; }
+  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; } nav a { padding: 4px 8px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>vis</h1>
+  <nav><a href="/">Visuals</a><a href="/karaoke" aria-current="page">Karaoke</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/videos">Videos</a></nav>
+  <div id="where"></div>
+</header>
+<main>
+  <div>
+    <iframe id="frame" src="/karaoke/stage" title="Karaoke stage" allow="fullscreen"></iframe>
+    <div id="map"></div>
+    <div class="bar">
+      <button class="act go" id="play">Start</button>
+      <button class="act halt" id="stop">Stop</button>
+      <button class="act" id="replay" title="From the beginning (R)">↺ Replay</button>
+      <button class="act" id="earlier" title="Left arrow">◀ Words earlier</button>
+      <button class="act" id="later" title="Right arrow">Words later ▶</button>
+      <button class="act right" id="window">Own window</button>
+      <button class="act" id="full" title="F">Full screen</button>
+    </div>
+    <p class="hint">Space: start or pause. R: replay. Left and right arrow: move the words half a beat. 1, 2, 3: style. F: full screen.</p>
+    <p class="hint" id="error" role="alert"></p>
+  </div>
+  <aside>
+    <section><h2>Style</h2><div class="pick" id="styles" role="radiogroup" aria-label="Style"></div></section>
+    <section><h2>Song</h2><div class="pick" id="songs" role="radiogroup" aria-label="Song"></div></section>
+    <section><h2>Tempo</h2>
+      <div class="set"><label for="bpm">Beats/minute</label><input type="range" id="bpm" min="60" max="160" step="1"><output id="bpm-o"></output></div>
+      <div class="set"><label for="count">Count-in</label><input type="range" id="count" min="0" max="8" step="1"><output id="count-o"></output></div>
+    </section>
+    <section><h2>Test music</h2>
+      <div class="keys" id="tracks" role="radiogroup" aria-label="Test music">
+        <button role="radio" data-v="off">Off</button><button role="radio" data-v="music">Backing</button><button role="radio" data-v="vocals">With vocals</button>
+      </div>
+      <div class="set" style="margin-top:8px"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="1" step=".01"><output id="volume-o"></output></div>
+      <div class="set"><label for="offset">Bar 1 is at</label><input type="range" id="offset" min="-4" max="8" step=".05"><output id="offset-o"></output></div>
+      <p class="hint">Only for checking; the words never listen to it. If the music and the words are apart, move "Bar 1 is at" to where bar 1 begins in the mp3. It is remembered per song.</p>
+    </section>
+  </aside>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script type="module">
+import {Clock, stamp, clamp} from "/karaoke/core.js";
+const $ = id => document.getElementById(id), clock = new Clock(), audio = $("audio");
+const ABOUT = {ash: "Dust gathers into words, burns as you sing, blows away", poster: "The song is one huge print and the camera flies over it", mirrors: "Your words fall into an endless tunnel of echoes"};
+let lib = {songs: [], styles: []}, soundHere = false, shownSong = "", held = {};
+
+const song = () => lib.songs.find(s => s.id === clock.state?.song);
+async function ask(path, body) {
+  const sent = stamp();
+  const r = await fetch("/karaoke/api/" + path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const data = await r.json(), got = stamp();
+  if (!r.ok) { $("error").textContent = data.error || "That did not work."; return; }
+  clock.take(data, sent, got);
+  $("frame").contentWindow?.postMessage({karaoke: data, offset: clock.offset}, location.origin);
+  show(); music();
+}
+const go = (action, more) => ask("do", {do: action, ...more}).catch(() => { $("error").textContent = "No connection to the Pi."; });
+function here() {                                  // sound plays on the computer where a button was pressed
+  if (!soundHere) { soundHere = true; music(true); }
+}
+
+function show() {
+  const s = clock.state, one = song(); if (!s || !one) return;
+  if (shownSong !== s.song) {
+    shownSong = s.song;
+    $("map").innerHTML = ""; 
+    for (const part of one.sections) {
+      const b = document.createElement("button"); b.textContent = part.name; b.title = "Jump to " + part.name; b.style.flexGrow = part.end - part.start;
+      b.onclick = () => { here(); go("seek", {beat: part.start - 4}); }; b.dataset.start = part.start; b.dataset.end = part.end; $("map").append(b);
+    }
+    const n = document.createElement("i"); n.id = "needle"; $("map").append(n);
+  }
+  for (const [box, value] of [["styles", s.style], ["songs", s.song], ["tracks", s.track]])
+    for (const b of $(box).children) {
+      b.setAttribute("aria-checked", b.dataset.v === value);
+      if (box === "tracks") b.disabled = b.dataset.v !== "off" && !one.tracks.includes(b.dataset.v);
+    }
+  $("play").textContent = {playing: "Pause", paused: "Continue", stopped: "Start"}[s.status];
+  $("stop").disabled = $("replay").disabled = s.status === "stopped";
+  for (const [id, value, text] of [["bpm", s.bpm, v => v == one.bpm ? `${v}` : `${v} (${one.bpm})`], ["count", s.count, v => v == 0 ? "none" : v + " beats"], ["offset", s.trackStart, v => (+v).toFixed(2) + " s"]]) {
+    if (!(Date.now() - held[id] < 900)) $(id).value = value;
+    $(id + "-o").textContent = text($(id).value);
+  }
+}
+function tick() {
+  requestAnimationFrame(tick);
+  const s = clock.state, one = song(); if (!s || !one || !$("needle")) return;
+  const b = clock.beat(), sec = Math.max(0, b) * 60 / s.bpm, two = n => String(Math.floor(n)).padStart(2, "0");
+  let x = 0;
+  for (const p of $("map").querySelectorAll("button")) {
+    const on = b >= +p.dataset.start && b < +p.dataset.end; p.classList.toggle("now", on && s.status !== "stopped");
+    if (on) x = p.offsetLeft + p.offsetWidth * (b - p.dataset.start) / (p.dataset.end - p.dataset.start);
+    else if (b >= +p.dataset.end) x = p.offsetLeft + p.offsetWidth;
+  }
+  $("needle").style.left = x + "px";
+  const text = `${one.title} · ${two(sec / 60)}:${two(sec % 60)}` + (s.nudge ? ` · words ${Math.abs(s.nudge)} beat${Math.abs(s.nudge) === 1 ? "" : "s"} ${s.nudge > 0 ? "earlier" : "later"}` : "");
+  if ($("where").textContent !== text) $("where").textContent = text;
+}
+
+// The test music follows the song's clock, never the other way round.
+let wantSrc = "", lastSeek = 0;
+function music(force) {
+  const s = clock.state, one = song(); if (!s || !one) return;
+  const on = soundHere && s.track !== "off" && one.tracks.includes(s.track), src = on ? `/karaoke/track/${encodeURIComponent(s.song)}/${s.track}` : "";
+  if (src !== wantSrc) { wantSrc = src; if (src) audio.src = src; else { audio.pause(); audio.removeAttribute("src"); } }
+  if (!on) return;
+  const at = s.trackStart + clock.raw() * 60 / one.bpm;
+  audio.playbackRate = clamp(s.bpm / one.bpm, .5, 2);
+  if (s.status !== "playing" || at < 0 || (audio.duration && at > audio.duration)) { if (!audio.paused) audio.pause(); return; }
+  if (audio.paused) { audio.currentTime = at + .04; lastSeek = Date.now(); audio.play().catch(e => { if (e.name === "NotAllowedError") soundHere = false; }); return; }
+  if (Math.abs(audio.currentTime - at) > .05 && Date.now() - lastSeek > 1200) { audio.currentTime = at + .03; lastSeek = Date.now(); }
+}
+setInterval(music, 40);
+
+$("play").onclick = () => { here(); go({playing: "pause", paused: "resume", stopped: "start"}[clock.state?.status] || "start"); };
+$("stop").onclick = () => go("stop");
+$("replay").onclick = () => { here(); go("start"); };      // from the count-in, whatever it was doing
+$("earlier").onclick = () => go("nudge", {beats: .5});
+$("later").onclick = () => go("nudge", {beats: -.5});
+$("window").onclick = () => open("/karaoke/stage", "karaoke-stage", "width=1280,height=720");
+const full = () => document.fullscreenElement ? document.exitFullscreen() : $("frame").requestFullscreen();
+$("full").onclick = full;
+$("tracks").onclick = e => { if (e.target.dataset.v) { here(); go("track", {track: e.target.dataset.v}); } };
+for (const [id, action, key, text] of [["bpm", "bpm", "bpm", v => v], ["count", "count", "count", v => v == 0 ? "none" : v + " beats"], ["offset", "trackStart", "seconds", v => (+v).toFixed(2) + " s"]]) {
+  $(id).oninput = () => { held[id] = Date.now(); $(id + "-o").textContent = text($(id).value); };
+  $(id).onchange = () => { held[id] = Date.now(); lastSeek = 0; go(action, {[key]: +$(id).value}); };
+}
+const volume = v => { audio.volume = v; $("volume").value = v; $("volume-o").textContent = Math.round(v * 100) + "%"; };
+volume(+(localStorage.getItem("karaoke-volume") ?? .8));
+$("volume").oninput = e => { volume(+e.target.value); localStorage.setItem("karaoke-volume", e.target.value); };
+function keys(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT") return;
+  const act = {" ": () => $("play").onclick(), ArrowLeft: () => $("earlier").onclick(), ArrowRight: () => $("later").onclick(), r: () => $("replay").onclick(), R: () => $("replay").onclick(), f: full, F: full}[e.key] ||
+    (lib.styles[e.key - 1] && (() => go("style", {style: lib.styles[e.key - 1][0]})));
+  if (act) { e.preventDefault(); act(); }
+}
+addEventListener("keydown", keys);
+$("frame").onload = () => $("frame").contentWindow.addEventListener("keydown", keys);      // also after a click in the picture
+$("frame").contentWindow?.addEventListener("keydown", keys);
+
+lib = await (await fetch("/karaoke/api/songs")).json();
+$("error").textContent = lib.errors.join("\n");
+for (const [id, name] of lib.styles) {
+  const b = document.createElement("button"); b.dataset.v = id; b.setAttribute("role", "radio"); b.innerHTML = `<b></b><small></small>`;
+  b.children[0].textContent = name; b.children[1].textContent = ABOUT[id] || ""; b.onclick = () => go("style", {style: id}); $("styles").append(b);
+}
+for (const s of lib.songs) {
+  const b = document.createElement("button"); b.dataset.v = s.id; b.setAttribute("role", "radio"); b.innerHTML = `<span></span><small></small>`;
+  b.children[0].textContent = s.title; b.children[1].textContent = s.artist; b.onclick = () => go("song", {song: s.id}); $("songs").append(b);
+}
+const poll = () => ask("state").then(() => { if ($("error").textContent.startsWith("No connection")) $("error").textContent = ""; }, () => { $("error").textContent = "No connection to the Pi."; });
+await poll(); setInterval(poll, 500); tick();
+</script>
+</body>
+</html>

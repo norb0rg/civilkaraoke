@@ -13,11 +13,10 @@ from pathlib import Path
 V = Path("/home/norb0rg/vision")
 MOSH = V / "fx/ntsc_mosh_seg.py"
 TRAIL = V / "fx/snapshot_trail.py"
-VIDEO = V / "fx/video_trail.py"
 SWAP = V / "fx/body_swap.py"
 BLOCKED = V / "fx/blocked.py"
 KARAOKE = V / "karaoke/karaoke.py"
-SINGER = Path.home() / "karaoke/stream.py"
+SINGER = V / "chimera/stream.py"
 sys.path.insert(0, str(SINGER.parent))
 import stream as singer                  # noqa: E402 - for its songs, voices and videos
 
@@ -123,23 +122,6 @@ def video_choices():
     return {"VIDEO": {"newest": "Newest file", **{f.name: f.name for f in files}}}
 
 
-# The same trail as Trail, over a video. The style stays first: it decides which of the others are shown.
-VIDEO_PARAMS = [
-    {**TRAIL_PARAMS[0], "source": VIDEO},
-    p("video", "Video", VIDEO, None, None, None, None,
-      "The video behind the person, from ~/Videos, in a loop. The first time a video is used a small copy is made, and it can run slowly until it starts again.",
-      choices=video_choices),
-    p("sound", "Video sound", VIDEO, None, None, None, None,
-      "The sound of the video. With the karaoke on it is turned off, because that has a click track.",
-      keys={"on": "On", "off": "Off"}),
-    p("output", "Sound from", VIDEO, None, None, None, None,
-      "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open.",
-      keys={"pi": "Pi", "pc": "This computer"}),
-    p("delay", "Sound delay (ms)", VIDEO, 0, 2000, 10, (0, 1000, 10),
-      "How long the sound waits for the picture on the projector. Higher if the picture comes after the sound, lower if it comes before."),
-    *({**q, "source": VIDEO} for q in TRAIL_PARAMS[1:]),
-]
-
 SWAP_PARAMS = [
     p("where", "Cut-outs", SWAP, None, None, None, None,
       "The cut-outs have the shape of the person and are filled with the room beside them. Can leave: they also slide out "
@@ -215,7 +197,7 @@ SINGER_PARAMS = [
       "A Bluetooth speaker adds its own delay, so it needs a lower value."),
 ]
 
-SETTINGS = {"trail": TRAIL_PARAMS, "video-trail": VIDEO_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
+SETTINGS = {"trail": TRAIL_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
 
 KARAOKE_PARAMS = [
     p("tempo", "Tempo (bpm)", KARAOKE, 30, 300, 1, (100, 180, 1),
@@ -230,8 +212,6 @@ KARAOKE_PARAMS = [
 TASK_INFO = {
     "feed": "The plain camera picture, without any effect.",
     "trail": "The person leaves a trail behind that fades out: frozen copies, thin outlines, swirling liquid colour, or a soft echo.",
-    "video-trail": "Cuts the person out of the camera picture and puts them on top of a video, with the same trail as Trail: "
-                   "copies, lines, liquid or echo.",
     "mosh-person": "Datamoshing around the person, in one of three areas: the person with a short trail, only the inside "
                    "of the person, or the background where they have been. What moves smears and breaks into blocks.",
     "blocked": "Blurs people out to a pale or red shape, like the block in Black Mirror's White Christmas. Only the person: "
@@ -254,7 +234,6 @@ TASK_INFO = {
 # What the options are about, in one line, for the overview (i). Tasks without options are left out.
 OPTIONS_BRIEF = {
     "trail": "which of the four styles, its colour, how often, how long, how see-through, and how it fades.",
-    "video-trail": "which video plays, its sound, and everything Trail has.",
     "blocked": "white or red, TV noise on or off, and how blurred it is.",
     "body-swap": "whether the cut-outs can leave the person, how long each thing plays, how much glides or jumps, how many sections break loose, and how far "
                  "it reaches to the side and back in time.",

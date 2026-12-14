@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>karaoke stage</title>
+<style>
+  @font-face { font-family: Gloock; src: url(/karaoke/fonts/Gloock-Regular.ttf); }
+  @font-face { font-family: Dela; src: url(/karaoke/fonts/DelaGothicOne-Regular.ttf); }
+  @font-face { font-family: Syne; src: url(/karaoke/fonts/Syne.ttf); font-weight: 400 800; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  body.full { cursor: none; }
+  #say { position: fixed; inset: auto 0 45%; text-align: center; color: #999; font: 16px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="say"></div>
+<script type="module" src="/karaoke/stage.js"></script>
+</body>
+</html>

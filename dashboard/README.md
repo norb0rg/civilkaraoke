@@ -22,18 +22,17 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
     that need different Hailo models can't run together; the page says so. Details: ../fx/README.md, "Preview".
   - **Live**: changes are applied at once, including changes that were waiting.
 - Karaoke and VHS look changes wait for Start in both hold modes.
-- Trail, Video trail, Mosh person / background, Body swap and Blocked change into each other without a restart; in Live as soon as
+- Trail, Mosh person / background, Body swap and Blocked change into each other without a restart; in Live as soon as
   one is picked, in the hold modes with Start. Other effects always wait for Start.
 - The orange line in the Visuals box only shows when Start would restart the picture on the projector.
 - Start on the effect that already runs applies the waiting changes without restarting it. This works for Trail, Mosh person /
-  background, Body swap, Blocked and Video trail, the effects with settings. Start on another effect switches to it.
+  background, Body swap and Blocked, the effects with settings. Start on another effect switches to it.
 - If the effect's files were changed after it started, the page says so and Start restarts it once.
 - Mosh person / background has a toggle for what is moshed, at the top of Visual settings: Person, Inside person or Background.
   It follows Hold, Hold preview and Live like the other options and never restarts the effect. The page shows the options
   that do something in the chosen area. Trail length and trail ending are kept separately for Person and Background.
-  Trail and Video trail work the same way with their Style: Copies, Lines, Liquid or Echo.
-- Video trail is Trail over a video from ~/Videos, with the same settings and the video's sound. "Sound from: This computer" lets the dashboard page itself play it,
-  in step with the projector (the effect writes `run/video.sound`, the page follows it). "Play from the start" is under its settings while it runs.
+  Trail works this way with its Style: Copies, Lines, Liquid or Echo.
+- Video trail was removed (2026-12-14): Trail, or any person effect, over a Source video does the same.
 - "Projector feed" is a switch: on = also shown full screen on the Pi. It acts at once.
   When something is switched, the projector keeps the last picture until the new one is there (`project` in `vis`: the
   old player window is closed 10 s after the new one opens on top of it).
@@ -47,10 +46,10 @@ the name, use the Pi's address instead: `hostname -I` on the Pi.
   the stream, played by the page over WebRTC, delay = its receive buffer, changeable live). A saved video is sent from its small copy
   (`source/streaming.py` keeps stream-ready versions in ~/Videos/streaming, originals untouched; videos always play from them, sent without decoding or encoding, about 1 % CPU; a new video waits until its version is made). YouTube is re-encoded.
   Chimera and the VHS look lie on it like on the camera. Trail lies over it: the Hailo looks only at the camera, the person and trail go on the video. Other effects use the camera.
-- Chimera (the box was called Singer; `~/karaoke/stream.py`) has its own box below Visual settings since 2026-12-14: a layer on whatever runs, also the plain camera
+- Chimera (the box was called Singer; `chimera/stream.py`) has its own box below Visual settings since 2026-12-14: a layer on whatever runs, also the plain camera
   (`vis singer`). It goes on singing when the effect below changes; it always lies on what plays below it (no background choice of its own since 2026-12-14).
   Like the karaoke box it follows Hold and Live. Stop moves it onto the camera, Stop all switches it off. Sing loads the song and shows its text; Play, Pause and Restart are in its box (also `vis singer play|pause|restart`). "Sound from: This computer" lets the dashboard page itself play the song, in step
-  with the projector (`~/karaoke/web/singer-sound.js`). Its settings can change live; another song, voice or ring starts the song over.
+  with the projector (`chimera/web/singer-sound.js`). Its settings can change live; another song, voice or ring starts the song over.
 - The Effects and Hailo lists have Hide / Show; Effects starts shown, Hailo hidden, and the browser remembers it.
 - A green light = running. Segmentation (v8) also lights up when a person effect uses it.
 - Clicking the chosen effect again un-chooses it; Start then shows only the camera.
