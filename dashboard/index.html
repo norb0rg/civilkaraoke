@@ -50,15 +50,22 @@
   @media (max-width: 420px) { .rows { grid-template-columns: minmax(0, 1fr); } }
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; margin-bottom: 16px; padding: 0 14px; }
   .box[open] { padding-bottom: 14px; }
-  .box summary { display: flex; align-items: center; gap: 8px; padding: 13px 0; cursor: pointer; list-style: none;
+  .box > summary { display: flex; align-items: center; gap: 8px; padding: 13px 0; cursor: pointer; list-style: none;
                  font-size: 16px; font-weight: 600; color: var(--text); }
-  .box summary::-webkit-details-marker { display: none; }
-  .box summary:hover { color: #fff; }
-  .box[open] summary { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .box summary::after { content: ""; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid currentColor;
+  .box > summary::-webkit-details-marker { display: none; }
+  .box > summary:hover { color: #fff; }
+  .box[open] > summary { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .box > summary::after { content: ""; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid currentColor;
                         border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .box[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
-  .box summary span { color: var(--accent); font-size: 12px; }
+  .box[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+  .box > summary span { color: var(--accent); font-size: 12px; }
+  /* A fold inside a box: smaller, closed on every load. */
+  .sub { margin-top: 12px; border-top: 1px solid var(--line); }
+  .sub summary { display: flex; align-items: center; gap: 8px; padding: 10px 0 4px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; color: var(--muted, #b4b9bf); }
+  .sub summary::-webkit-details-marker { display: none; }
+  .sub summary:hover { color: #fff; }
+  .sub summary::after { content: ""; width: 6px; height: 6px; margin: -3px 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .sub[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
   .opt { display: grid; grid-template-columns: 124px 20px minmax(0, 1fr) 46px 78px; align-items: center; gap: 8px; min-height: 29px;
          padding: 2px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
   [hidden] { display: none !important; }
@@ -165,10 +172,15 @@
   button.go { background: linear-gradient(#45d98a, #27b368); border-color: #1f9456; color: #06200f; }
   button.halt { background: linear-gradient(#d84a48, #b02f2e); border-color: #8f2423; color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
-  .mon { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-  @media (max-width: 520px) { .mon { grid-template-columns: 1fr 1fr; } }
+  .mon { display: grid; grid-template-columns: max-content repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  #m-cpu { flex-wrap: nowrap; gap: 0 22px; }                          /* load, RAM and the cores side by side, each label over its value */
+  @media (max-width: 520px) { .mon { grid-template-columns: 1fr 1fr; } #m-cpu { grid-column: 1 / -1; } }
   .mon > div { display: flex; flex-wrap: wrap; gap: 0 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; }
   .mon span { display: block; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  /* each core: a small bar that fills with its load, the number under it */
+  #m-cpu #m-ram { margin-left: 0; align-self: flex-end; }
+  #m-cores { display: flex; gap: 4px; align-items: flex-end; height: 25px; }     /* as high as a number in the other tiles */
+  #m-cores i { flex: none; width: 7px; height: 22px; border-radius: 2px; background: linear-gradient(to top, var(--c, #3ddc84) var(--v, 0%), #2b2e33 var(--v, 0%)); }
   .mon b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #errors { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--dim); }
   #errors li { display: flex; gap: 10px; padding: 4px 0; }
@@ -203,7 +215,7 @@
 <body>
 <header>
   <h1>vis</h1>
-  <nav><a href="/" aria-current="page">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/videos">Videos</a></nav>
+  <nav><a href="/" aria-current="page">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/voice">Voice</a><a href="/karaoke/lab">Voice lab</a><a href="/experiments">Experiments</a></nav>
   <div id="status">connecting…</div>
   <div id="busy"></div>
 </header>
@@ -241,11 +253,11 @@
       </div>
       <p class="hint" id="mode-hint"></p>
       <div id="src-group">
-        <h2>Source <button type="button" class="i" aria-label="About Source" data-info="Where the picture comes from: the camera, a saved video from ~/Videos (in a loop, with Pause and Restart), or a YouTube video or live stream. Trail, Blocked, Body swap and Mosh person lie over it with the person from the camera, and Chimera on top; Mosh and Echo still cover it. Follows Hold and Live: in Live a change plays at once, in Hold it waits for Start.">i</button><span class="state" id="src-state"></span><button type="button" class="fold" id="src-fold"></button></h2>
+        <h2>Source <button type="button" class="i" aria-label="About Source" data-info="Where the picture comes from: the camera, a saved video from ~/Videos (pick it, then press Play; it loops, with Pause and Restart), a YouTube video or live stream, or a black screen. Trail, Blocked, Body swap and Mosh person lie over it with the person from the camera, and Chimera on top; Mosh and Echo still cover it. Follows Hold and Live: in Live a change plays at once, in Hold it waits for Start.">i</button><span class="state" id="src-state"></span><button type="button" class="fold" id="src-fold"></button></h2>
         <div class="rows" id="src-body">
         <div class="opt"><label>Picture from</label><span></span>
           <div class="wide modes" role="radiogroup" aria-label="Picture from" id="src-kind">
-            <button type="button" role="radio" data-v="camera">Camera</button><button type="button" role="radio" data-v="video">Saved video</button><button type="button" role="radio" data-v="youtube">YouTube</button>
+            <button type="button" role="radio" data-v="camera">Camera</button><button type="button" role="radio" data-v="video">Saved video</button><button type="button" role="radio" data-v="youtube">YouTube</button><button type="button" role="radio" data-v="black">Black screen</button>
           </div></div>
         <div class="opt" id="src-video-row"><label for="src-video">Video</label><span></span><select class="wide" id="src-video"></select></div>
         <div class="opt" id="src-play-row"><span></span><span></span><div class="wide row"><button type="button" class="act" id="srcplay">⏸ Pause</button><button type="button" class="act" id="srcagain">↻ Restart</button></div></div>
@@ -268,8 +280,14 @@
     </details>
     <details class="box" id="box-sing">
       <summary>Chimera <span id="sing-state"></span></summary>
-      <div id="sing" class="rows"></div>
+      <div id="sing-top" class="rows"></div>
       <div class="row"><button class="act" id="singplay">▶ Play</button><button class="act" id="singpause">⏸ Pause</button><button class="act" id="singagain">↻ Restart</button></div>
+      <div id="sing" class="rows"></div>
+      <details class="sub" id="sing-settings">
+        <summary>Look of the head</summary>
+        <div id="sing-look" class="rows"></div>
+      </details>
+      <div class="row"><button class="act" id="singdefaults">Reset to defaults</button><span id="singsets"></span><button class="act" id="singsave" title="Keep these settings on the Pi, as the My default button">Save as My default</button></div>
       <p class="hint" id="sing-heard" role="status"></p>
     </details>
     <details class="box" id="box-kar">
@@ -284,7 +302,7 @@
   </div>
   <div>
     <div class="mon">
-      <div id="m-cpu"><p><span>CPU load</span><b>–</b></p><p id="m-ram" title="Memory (RAM) in use"><b>–</b></p></div>
+      <div id="m-cpu"><p><span>CPU load</span><b>–</b></p><p id="m-ram" title="Memory (RAM) in use"><b>–</b></p><p title="Load on each of the four cores"><span>Cores</span><span id="m-cores"></span></p></div>
       <div id="m-cputemp"><p><span>CPU temp</span><b>–</b></p><p id="m-fan" title="Fan speed"><b>–</b></p></div>
       <div id="m-hailo"><p><span>Hailo temp</span><b>–</b></p></div>
       <div id="m-wifi" title="Wi-Fi signal: about -50 dBm is strong, below -70 weak, below -80 it breaks off"><p><span>Wi-Fi</span><b>–</b></p></div>
@@ -335,7 +353,7 @@ async function api(path, body) {
 }
 
 let tasksShown = "";
-const listOpen = {Source: true, Effects: true, Hailo: false, ...JSON.parse(localStorage.getItem("vis-lists") || "{}")};       // the lists that Hide and Show fold; remembered
+const listOpen = {Source: false, Effects: true, Hailo: false, ...JSON.parse(localStorage.getItem("vis-lists") || "{}")};       // the lists that Hide and Show fold; remembered
 function renderTasks() {
   const now = selected + "|" + running + "|" + JSON.stringify(listOpen);         // only redrawn when something changed, so an open popup stays open
   if (now === tasksShown) return;
@@ -594,17 +612,23 @@ function singerChanged() {
 }
 function singKeys() { for (const b of $("o-sing-on")?.children || []) b.setAttribute("aria-checked", (b.dataset.v === "on") === !!sing.on); }
 function renderSing() {
-  $("sing").innerHTML = row("sing-on", "Chimera", config.info.singer, `<div class="wide modes" role="radiogroup" aria-label="Chimera" id="o-sing-on">` +
-      `<button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="on">On</button></div>`) +
-    config.singer.map(p => paramRow(p, sing, "sing-")).join("");
-  singKeys();
+  $("sing-top").innerHTML = row("sing-on", "Chimera", config.info.singer, `<div class="wide modes" role="radiogroup" aria-label="Chimera" id="o-sing-on">` +
+      `<button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="on">On</button></div>`);
+  // Settings for every view are shown; the head's look (only for its views) is in the fold below them
+  const view = sing.view || config.singer.find(q => q.key === "view").default;
+  const up = p => !p.areas || p.key === "colours";                          // Colours (Chimera's own or reds): for every view, so not in the fold
+  const main = config.singer.filter(up), colours = main.find(p => p.key === "colours");
+  main.splice(main.indexOf(colours), 1); main.splice(main.findIndex(p => p.key === "view") + 1, 0, colours);   // under the head choice
+  $("sing").innerHTML = main.map(p => paramRow(p, sing, "sing-")).join("");
+  $("sing-look").innerHTML = config.singer.filter(p => !up(p) && p.areas?.includes(view)).map(p => paramRow(p, sing, "sing-")).join("");
+  singKeys(); renderSingSets();
   for (const b of $("o-sing-on").children) b.onclick = () => { if (b.disabled || (b.dataset.v === "on") === !!sing.on) return; sing.on = b.dataset.v === "on"; singKeys(); singerChanged(); };
-  for (const b of $("sing").querySelectorAll("[data-key]")) b.onclick = () => {
+  for (const b of $("box-sing").querySelectorAll("[data-key]")) b.onclick = () => {
     if (b.getAttribute("aria-checked") === "true") return;
     sing[b.dataset.key] = b.dataset.value; renderSing(); singerChanged();
-    $("sing").querySelector(`[data-key=${b.dataset.key}][aria-checked=true]`).focus();
+    $("box-sing").querySelector(`[data-key=${b.dataset.key}][aria-checked=true]`).focus();
   };
-  for (const el of $("sing").querySelectorAll("[data-k]")) {
+  for (const el of $("box-sing").querySelectorAll("[data-k]")) {
     if (el.type === "range") { bindSlider(el, sing, saveSing, singerChanged); continue; }
     const k = el.dataset.k; el.value = sing[k] || "";
     if (el.selectedIndex < 0) { el.value = ""; delete sing[k]; }            // e.g. a deleted video
@@ -612,6 +636,19 @@ function renderSing() {
     el.onchange = () => { sing[k] = el.value; shade(); singerChanged(); };
   }
 }
+// A set of settings for the box (Reset: none, the scripts' defaults); whether Chimera is on stays as it is
+function singSet(values) { for (const k of Object.keys(sing)) if (k !== "on") delete sing[k]; Object.assign(sing, values); renderSing(); singerChanged(); }
+function renderSingSets() {
+  $("singsets").textContent = "";
+  for (const [name, values] of Object.entries(config.singerSets || {})) { const b = document.createElement("button"); b.className = "act"; b.textContent = name; b.onclick = () => singSet({...values}); $("singsets").append(b); }
+}
+$("singdefaults").onclick = () => singSet({});
+$("singsave").onclick = async () => {
+  const values = Object.fromEntries(Object.entries(sing).filter(([k, v]) => k !== "on" && v !== "" && v != null));
+  const r = await fetch("/api/singer-set", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({values})}), d = await r.json();
+  if (!r.ok) return setNote("failed", d.error || "Could not save.");
+  config.singerSets = d.sets; renderSingSets(); setNote("done", "Saved as My default.");
+};
 function syncSing(s) {   // show whether it is really on, unless a change is on its way
   for (const b of $("o-sing-on").children) b.disabled = !!s.busy;
   singing = s.singing || null;
@@ -633,10 +670,13 @@ function renderSrc() {
   $("src-video-row").hidden = src.kind !== "video"; $("src-link-row").hidden = src.kind !== "youtube";
   // Pause and Restart: only for the saved video that really plays now
   const playing = source?.kind === "video" && src.kind === "video" && source.what === src.video;
-  $("src-play-row").hidden = !playing;
-  $("srcplay").textContent = source?.paused ? "▶ Play" : "⏸ Pause";
-  $("src-sound-row").hidden = src.kind === "camera";
-  $("src-out-row").hidden = $("src-delay-row").hidden = src.kind === "camera" || !src.sound;
+  srcReady = src.kind === "video" && !!src.video && !playing;         // picked, not playing yet: it starts with Play
+  $("src-play-row").hidden = !playing && !srcReady;
+  $("srcplay").textContent = srcReady || source?.paused ? "▶ Play" : "⏸ Pause";
+  $("srcagain").hidden = srcReady;
+  const plain = src.kind === "camera" || src.kind === "black";        // no sound of their own
+  $("src-sound-row").hidden = plain;
+  $("src-out-row").hidden = $("src-delay-row").hidden = plain || !src.sound;
   $("src-heard-row").hidden = $("src-out-row").hidden || src.output !== "pc";
   for (const b of $("src-out").children) b.setAttribute("aria-checked", b.dataset.v === src.output);
   $("src-delay").value = src.delay; $("src-delay-v").textContent = src.delay + " ms";
@@ -650,22 +690,25 @@ async function srcDo(word) {      // pause, play or restart the saved video: at 
   $("srcplay").disabled = $("srcagain").disabled = true;
   try { await api("/api/source-control", {do: word}); } finally { $("srcplay").disabled = $("srcagain").disabled = false; poll(); }
 }
-$("srcplay").onclick = () => srcDo(source?.paused ? "play" : "pause");
+$("srcplay").onclick = () => {
+  if (srcReady) { srcChangedAt = Date.now(); srcReady = false; return sendSrc(); }   // start the picked video, at once
+  srcDo(source?.paused ? "play" : "pause");
+};
 $("srcagain").onclick = () => srcDo("restart");
 function srcState() {
-  const now = source ? (source.kind === "youtube" ? (config?.youtube.find(([, url]) => url === source.what)?.[0] ?? "YouTube") : source.what) : "";
+  const now = source ? (source.kind === "black" ? "Black screen" : source.kind === "youtube" ? (config?.youtube.find(([, url]) => url === source.what)?.[0] ?? "YouTube") : source.what) : "";
   $("src-state").textContent = (now ? "· " + now : "") + (source?.paused ? " · paused" : "") + (pending.src ? " · waits for Start" : "");
 }
 function sendSrc() {
   pending.src = false;
   if (src.kind === "camera" && !source) return renderStates();          // the camera is the picture already
-  const text = src.kind === "camera" ? "Back to the camera…" : "Starting the source…";
+  const text = src.kind === "camera" ? "Back to the camera…" : src.kind === "black" ? "Black screen…" : "Starting the source…";
   setNote("busy", text);
   whenFree("src", () => change(text, "/api/source", src));
 }
-let srcChangedAt = 0;
+let srcChangedAt = 0, srcReady = false;
 function syncSrc(s) {          // show what really plays, unless a change made here is on its way or waits for Start
-  if (!s.busy && !pending.src && !queue.src && Date.now() - srcChangedAt > 3000) {
+  if (!s.busy && !pending.src && !queue.src && !srcReady && Date.now() - srcChangedAt > 3000) {
     const kind = source?.kind || "camera";
     if (kind !== src.kind || (kind === "video" && source.what !== src.video) || (kind === "youtube" && source.what !== src.link)) {
       src.kind = kind;
@@ -678,6 +721,7 @@ function syncSrc(s) {          // show what really plays, unless a change made h
 }
 function srcChanged() {           // Live: at once; Hold and Hold preview: on Start (a source is not previewed)
   srcChangedAt = Date.now(); saveSrc(); renderSrc();
+  if (srcReady) { pending.src = false; return renderStates(); }      // a saved video starts with its Play button
   if (mode === "live") sendSrc(); else pending.src = src.kind !== "camera" || !!source;
   renderStates();
 }
@@ -754,10 +798,11 @@ function renderStates() {   // shown on the closed boxes too
     (needsRestart(selected) ? `${name} ${outdated && (selected === now || task(selected).person && task(now).person) ? "has been updated and needs one restart" : "needs a restart"}: the projector holds the last picture for some seconds when you press Start.` : "");
   renderNote();
 }
-// The drop-down boxes start closed; the browser remembers which ones are open.
+// The drop-down boxes start closed; the browser remembers which ones are open, except Chimera, which always starts closed
+// (and so do its settings inside it).
 const boxes = JSON.parse(localStorage.getItem("vis-boxes") || "{}");
 for (const b of document.querySelectorAll("details.box")) {
-  b.open = !!boxes[b.id];
+  b.open = b.id !== "box-sing" && !!boxes[b.id];
   b.addEventListener("toggle", () => { boxes[b.id] = b.open; localStorage.setItem("vis-boxes", JSON.stringify(boxes)); hideTip(); });
 }
 
@@ -825,6 +870,14 @@ function tile(id, value, unit, colour) {
 }
 function renderMonitor(m) {
   tile("m-cpu", m.cpu, " %");
+  const cores = m.cores || [], bars = $("m-cores");
+  if (bars.children.length !== cores.length) bars.replaceChildren(...cores.map(() => document.createElement("i")));
+  const BAR = {green: "#3ddc84", yellow: "#ffe14d", orange: "#ff9a2e", red: "#ff6b6b"};
+  cores.forEach((v, n) => {
+    const el = bars.children[n];
+    el.style.setProperty("--v", v + "%"); el.style.setProperty("--c", BAR[COLOURS[LEVELS["m-cpu"].filter(l => v >= l).length]]);
+    el.title = `Core ${n + 1}: ${v} %`;
+  });
   $("m-ram").querySelector("b").textContent = m.ram ? `${m.ram[0].toFixed(1)} GB / ${m.ram[1]} GB` : "–";
   tile("m-cputemp", m.cpuTemp, " °C");
   $("m-fan").querySelector("b").textContent = m.fanRpm == null ? "–" : m.fanRpm ? `${m.fanRpm} rpm` : "fan off";

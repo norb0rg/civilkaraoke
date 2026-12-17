@@ -14,25 +14,27 @@
   nav { display: flex; gap: 4px; }
   nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
   nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
-  main { display: grid; grid-template: "set head lyrics" minmax(0, 1fr) "set head pitch" auto / 270px minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; padding: 14px 20px; height: max(620px, calc(100vh - 54px)); }
+  main { display: grid; grid-template: "set head lyrics" minmax(0, 1fr) "set head pitch" auto / 340px minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; padding: 14px 20px; height: max(620px, calc(100vh - 54px)); }
   #set { grid-area: set; overflow-y: auto; padding-right: 10px; scrollbar-width: thin; scrollbar-color: #454a51 transparent; } #p-head { grid-area: head; } #p-lyrics { grid-area: lyrics; } #p-pitch { grid-area: pitch; }
-  @media (max-width: 1150px) { main { grid-template: "set head" 60vh "set lyrics" 300px "set pitch" auto / 250px minmax(0, 1fr); height: auto; } #set { position: sticky; top: 14px; align-self: start; max-height: calc(100vh - 28px); } }
+  @media (max-width: 1150px) { main { grid-template: "set head" 60vh "set lyrics" 300px "set pitch" auto / 320px minmax(0, 1fr); height: auto; } #set { position: sticky; top: 14px; align-self: start; max-height: calc(100vh - 28px); } }
   @media (max-width: 800px) { main { grid-template: "set" auto "head" 480px "lyrics" 280px "pitch" auto / minmax(0, 1fr); padding: 14px; } #set { position: static; max-height: none; padding: 0; } .bar { position: fixed; right: 12px; bottom: 12px; z-index: 5; } }
-  h2 { font-size: 12px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
-  section { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); } section:last-child { border: 0; }
-  .pick { display: grid; gap: 6px; }
-  .pick button { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  h2 { font-size: 12px; margin: 0 0 5px; color: var(--dim); font-weight: 600; }
+  section { padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid var(--line); } section:last-child { border: 0; }
+  .pick { display: grid; gap: 3px; }
+  /* one line each, label left, as on the dashboard */
+  section.r { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 8px; } section.r h2 { margin: 0; }
+  .pick button { width: 100%; padding: 3px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
   .pick button:hover { border-color: #5d646e; } .pick [aria-checked=true] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
-  .pick small { display: block; color: var(--dim); }
-  .keys { display: flex; } .keys button { flex: 1; padding: 7px 8px; border: 1px solid #454a51; margin-left: -1px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 13px; cursor: pointer; }
+  .pick small { color: var(--dim); margin-left: 6px; }
+  .keys { display: flex; } .keys button { flex: 1; padding: 4px 6px; border: 1px solid #454a51; margin-left: -1px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 13px; cursor: pointer; }
   .keys button:first-child { border-radius: 5px 0 0 5px; margin: 0; } .keys button:last-child { border-radius: 0 5px 5px 0; } .keys [aria-checked=true] { background: #5d646e; color: #fff; }
   .bar { display: flex; gap: 8px; align-items: center; }
-  button.act { padding: 10px 18px; border-radius: 5px; border: 1px solid #35704f; color: #a5e3bf; background: #1d4030; font: inherit; font-weight: 600; cursor: pointer; min-width: 100px; }
+  button.act { padding: 7px 16px; border-radius: 5px; border: 1px solid #35704f; color: #a5e3bf; background: #1d4030; font: inherit; font-weight: 600; cursor: pointer; min-width: 100px; }
   button.halt { background: #432626; border-color: #764140; color: #ecb3b1; min-width: 0; }
   button:disabled { opacity: .45; cursor: default; } button.act:hover:not(:disabled) { filter: brightness(1.2); } :focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-  #say { margin: 10px 0 0; min-height: 20px; color: var(--dim); } #say.bad { color: #ff6b6b; }
+  #say { margin: 6px 0 0; min-height: 16px; font-size: 13px; color: var(--dim); } #say.bad { color: #ff6b6b; }
   progress { width: 100%; height: 6px; accent-color: var(--accent); } progress[hidden] { display: none; }
-  .set { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; }
+  .set { display: grid; grid-template-columns: 78px minmax(0, 1fr) 44px; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; }
   .set output { text-align: right; font-variant-numeric: tabular-nums; } input[type=range] { width: 100%; accent-color: var(--accent); } input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
   /* Chimera's own screens: its colours and lettering (styles.css of chimera-vocal-synth) */
   @font-face { font-family: Hershey; src: url(/karaoke/chimera/fonts/AVHersheySimplexLight.otf); font-weight: 100 400; }
@@ -46,6 +48,10 @@
   #shade { position: absolute; inset: 0; z-index: 2; background: radial-gradient(50cqh 52cqh at 18cqh 80%, #000000b8 35%, #0000), linear-gradient(90deg, #0000, #00000078 28%, #00000078 72%, #0000); }
   #only { position: absolute; z-index: 3; mix-blend-mode: screen; height: 50%; width: max(46cqh, 30cqw); left: 1%; bottom: 0; pointer-events: none; } #only canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #only canvas[hidden] { display: none; }
   #only.body { height: 82%; width: max(62cqh, 36cqw); }
+  #only.reds { filter: url(#reds); }                 /* Colours: Reds (the filter is at the start of body) */
+  #count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; font: 700 28vh/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 4vh #000; pointer-events: none; }
+  #count[hidden] { display: none; }
+  #only.roam { inset: 0; width: 100%; height: 100%; }   /* the roaming head goes all over the picture, behind the words */
   #lines { --line: .5; cursor: pointer; position: absolute; z-index: 3; height: 100%; top: 0; left: 50%; translate: -39%; width: min(56cqw, 100cqh); /* most lines fill three quarters of it: this puts those in the middle */ box-sizing: content-box; padding-right: 28px;
     mask-image: linear-gradient(#0000, #000 16%, #000 84%, #0000); }
   @container (max-aspect-ratio: 1) { #only { height: 28%; width: 60%; left: 0; } #lines { height: 78%; --line: .6; translate: -50%; width: calc(92cqw - 28px); } #shade { background: #0006; } }
@@ -53,13 +59,18 @@
   #stage:fullscreen { border-radius: 0; } #stage:fullscreen #full { display: none; } #stage:fullscreen.still { cursor: none; }
   /* as the effect Singer (?stream, stream.py): only the stage */
   .show body { overflow: hidden; cursor: none; } .show header, .show #set, .show #full { display: none; } .show main { display: block; height: 100vh; padding: 0; } .show #stage { height: 100%; border-radius: 0; }
+  #p-live { grid-area: 1 / 2 / -1 / -1; background: #000; border-radius: 3px; min-height: 0; position: relative; } #p-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  main:not(.live) :is(#p-live, #s-live), main.live :is(.screen, #stage, #s-back, #s-look, #s-fx, #s-play, #s-song, #s-ring, #s-sound) { display: none !important; }
+  #s-live textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #454a51; border-radius: 5px; background: #2b2e33; color: #e6e6e6; font: inherit; font-size: 13px; resize: vertical; margin-bottom: 6px; }
+  #s-live .r2 { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; } #s-live .r2 h2 { margin: 0; }
+  #s-live .hint { margin: 6px 0 0; font-size: 12px; color: var(--dim); } #live-say { margin: 6px 0 0; font-size: 13px; color: var(--dim); min-height: 16px; } #live-say.bad { color: #ff6b6b; }
   main.video .screen, main:not(.video) #stage, main:not(.video) :is(#s-back, #s-look) { display: none; }
   @media (max-width: 800px) { main.video { grid-template: "set" auto "head" 78vh / minmax(0, 1fr); } #stage { grid-area: head; } }
   select { width: 100%; padding: 7px 8px; border: 1px solid #454a51; border-radius: 5px; background: #2b2e33; color: #c9cdd2; font: inherit; font-size: 13px; }
   .screen { background: #000; border: 1px solid #133954; color: #eaf7ff; font: 500 14px/1.4 Hershey, Archivo, system-ui, sans-serif; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .screen h2 { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: 0; padding: 0 12px; font: inherit; letter-spacing: .12em; text-transform: uppercase; color: #a9dcf8; }
   .screen canvas { display: block; width: 100%; flex: 1; min-height: 0; } #p-pitch canvas { flex: none; height: 230px; }
-  #again { font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #4fb6f2; background: none; border: 1px solid #2a6a95; padding: 3px 9px; cursor: pointer; } #again:hover:not(:disabled) { color: #eaf7ff; }
+  #again, #fx-reset { font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #4fb6f2; background: none; border: 1px solid #2a6a95; padding: 3px 9px; cursor: pointer; } #again:hover:not(:disabled) { color: #eaf7ff; }
   #text { position: relative; overflow-y: auto; padding: 0 12px 12px; flex: 1; scrollbar-color: #2a6a95 #000; }
   #text h3 { margin: 14px 0 6px; font: inherit; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #7cbfe6; } #text h3:first-child { margin-top: 2px; }
   #text p { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 3px; }
@@ -71,37 +82,52 @@
 </style>
 </head>
 <body>
-<header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer" aria-current="page">Chimera</a><a href="/karaoke/videos">Videos</a></nav></header>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><filter id="reds" color-interpolation-filters="sRGB">
+  <!-- every colour a red: its red, green and blue all go to red; red keeps some orange, blue becomes crimson -->
+  <feColorMatrix type="matrix" values="1 .9 .9 0 0  .3 .08 0 0 0  .08 0 .22 0 0  0 0 0 1 0"/></filter></svg>
+<header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer" aria-current="page">Chimera</a><a href="/karaoke/voice">Voice</a><a href="/karaoke/lab">Voice lab</a><a href="/experiments">Experiments</a></nav></header>
 <main>
   <div id="set">
-    <section>
+    <section id="s-play">
       <div class="bar"><button class="act" id="play" disabled>Play</button><button class="act halt" id="stop" disabled>Stop</button></div>
       <p id="say" role="status"></p><progress id="part" max="100" hidden></progress>
     </section>
-    <section><h2>View</h2><div class="keys" id="views" role="radiogroup" aria-label="View"><button role="radio" data-v="video">Video</button><button role="radio" data-v="boxes">Boxes</button></div></section>
-    <section id="s-look"><h2>Chimera</h2><div class="keys" id="looks" role="radiogroup" aria-label="Chimera"><button role="radio" data-v="head">3D head</button><button role="radio" data-v="body">3D body</button><button role="radio" data-v="flat">Side view</button></div></section>
-    <section id="s-back"><h2><label for="back">Background video</label></h2><select id="back"><option value="">None</option></select></section>
-    <section><h2>Song</h2><div class="pick" id="songs" role="radiogroup" aria-label="Song"></div></section>
-    <section><h2>Voice</h2><div class="keys" id="voices" role="radiogroup" aria-label="Voice"></div></section>
-    <section><h2 id="l-ring">Ring</h2><div class="keys" id="rings" role="radiogroup" aria-labelledby="l-ring" title="The singer's ring: a narrowed throat gives a piercing, operatic tone"><button role="radio" data-v="">Off</button><button role="radio" data-v="+ring">On</button></div></section>
-    <section><h2>Sound</h2>
+    <section id="s-live">
+      <div class="bar"><button class="act" id="live-start">Start sound</button></div>
+      <p id="live-say" role="status"></p>
+      <div class="r2"><h2>Mode</h2><div class="keys" id="live-mode" role="radiogroup" aria-label="Mode"><button role="radio" data-v="sing" title="Each key sings the next syllable of the words">Sing words</button><button role="radio" data-v="ah" title="Each key sings an open vowel">Ah</button><button role="radio" data-v="speak" title="The words are spoken">Speak</button></div></div>
+      <h2><label for="live-words">Words</label></h2><textarea id="live-words" rows="3" spellcheck="false"></textarea>
+      <div class="bar"><button class="act" id="live-speak" hidden>Speak</button></div>
+      <p class="hint" id="live-sources"></p><p class="hint" id="live-knobs">Knobs: 1 volume · 2 vibrato · 3 breath · 4 tension · 5 roughness · 6 glide · 7 fry · 8 transpose. Pads, bottom row: 1 Sing · 2 Ah · 3 Speak · 4 speak now · 6–8 Man/Woman/Child.</p>
+    </section>
+    <section id="s-song"><h2>Song</h2><div class="pick" id="songs" role="radiogroup" aria-label="Song"></div></section>
+    <section class="r"><h2>Voice</h2><div class="keys" id="voices" role="radiogroup" aria-label="Voice"></div></section>
+    <section class="r" id="s-ring"><h2 id="l-ring">Ring</h2><div class="keys" id="rings" role="radiogroup" aria-labelledby="l-ring" title="The singer's ring: a narrowed throat gives a piercing, operatic tone"><button role="radio" data-v="">Off</button><button role="radio" data-v="+ring">On</button></div></section>
+    <section id="s-sound"><h2>Sound</h2>
       <div class="set"><label for="v-voice">Chimera</label><input type="range" id="v-voice" min="0" max="1.5" step=".01"><output></output></div>
       <div class="set"><label for="with">Backing</label><input type="checkbox" id="with"><span></span></div>
       <div class="set"><label for="v-music">Backing vol.</label><input type="range" id="v-music" min="0" max="1.5" step=".01"><output></output></div>
     </section>
+    <section class="r"><h2>View</h2><div class="keys" id="views" role="radiogroup" aria-label="View"><button role="radio" data-v="video">Video</button><button role="radio" data-v="boxes">Boxes</button><button role="radio" data-v="live" title="Play Chimera live from the APC or the computer keyboard; the voice is made in this browser">Live</button></div></section>
+    <section class="r" id="s-look"><h2>Chimera</h2><div class="keys" id="looks" role="radiogroup" aria-label="Chimera"><button role="radio" data-v="head">3D head</button><button role="radio" data-v="roam">Roaming head</button><button role="radio" data-v="body">3D body</button><button role="radio" data-v="flat">Side view</button></div></section>
+    <section class="r" id="s-back"><h2><label for="back">Background video</label></h2><select id="back"><option value="">None</option></select></section>
+    <section id="s-fx" hidden><h2>Head <button id="fx-reset" class="small">Defaults</button></h2><div id="fx"></div></section>
   </div>
-  <div id="stage"><video id="under" muted playsinline hidden></video><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="shade"></div><div id="only" role="img" aria-label="Chimera's singing head"><canvas id="flat"></canvas><canvas id="deep"></canvas><canvas id="words"></canvas></div>
+  <div id="stage"><div id="count" hidden aria-live="polite"></div><video id="under" muted playsinline hidden></video><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="shade"></div><div id="only" role="img" aria-label="Chimera's singing head"><canvas id="flat"></canvas><canvas id="deep"></canvas><canvas id="words"></canvas></div>
     <canvas id="lines" role="img" aria-label="The lyrics and chords; each word fills with colour as it is sung"></canvas><button id="full" title="F">Full screen</button></div>
   <div class="screen" id="p-head"><canvas id="head" role="img" aria-label="Chimera's head from the side: how the tongue, jaw, lips and throat move while it sings"></canvas></div>
   <div class="screen" id="p-lyrics"><h2>Lyrics <button id="again" disabled>From the start</button></h2><div id="text"></div></div>
+  <div id="p-live"><canvas id="live-head" role="img" aria-label="Chimera's head, moving as it sings live"></canvas></div>
   <div class="screen" id="p-pitch"><h2>Pitch</h2><canvas id="pitch" role="img" aria-label="The notes of the sheet in green and the pitch Chimera sings in amber"></canvas></div>
 </main>
 <script type="module">
 import { background, text } from "/karaoke/backdrop.js";
 const $ = id => document.getElementById(id), api = "/karaoke/api/", keep = JSON.parse(localStorage.getItem("singer") || "{}");
 const show = new URLSearchParams(location.search).has("stream"); document.documentElement.classList.toggle("show", show);
-const set = {song: null, voice: "male", ring: "", with: false, "v-voice": 1, "v-music": .5, view: "video", look: "head", back: null, ...(show ? {} : keep)}, save = () => show || localStorage.setItem("singer", JSON.stringify(set));
+const set = {song: null, voice: "male", ring: "", with: false, "v-voice": 1, "v-music": .5, view: "video", look: "head", fx: {}, back: null, ...(show ? {} : keep)}, save = () => show || localStorage.setItem("singer", JSON.stringify(set));
 const getJson = async (u, body) => { const r = await fetch(u, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
+let linesReady = null;
+const COUNT = show ? 4 : 0;                          // s: on the projector, a count down before the song starts
 let view = null, songs = [], info = null, song = null, sound = null, playing = null, loading = 0, ready = null, syllables = [], notes = [], moves = null;
 
 const say = (text, bad) => { $("say").textContent = text; $("say").className = bad ? "bad" : ""; };
@@ -124,7 +150,7 @@ const key = () => set.song + "/" + set.voice + set.ring, sec = () => 60 / song.b
 
 function halt() {
   if (playing) for (const n of playing.nodes) { try { n.stop(); } catch {} }
-  playing = null; at = -1; next(0); $("play").textContent = "Play"; $("stop").disabled = true;
+  playing = null; at = -1; next(0); $("count").hidden = true; $("play").textContent = "Play"; $("stop").disabled = true;
 }
 // Singer and music are started on the same clock, so they can't drift apart. at: seconds from bar 1.
 async function play(at = 0) {
@@ -136,14 +162,15 @@ async function play(at = 0) {
     const from = encodeURIComponent(set.voice + set.ring) + "?" + ready, [voice, music, moved] = await Promise.all([load(c, `/karaoke/sung/${name}/${from}`),
       songs.find(s => s.id === name).tracks.includes("music") ? load(c, `/karaoke/track/${name}/music`) : null, film(`/karaoke/moves/${name}/${from}`)]);
     if (turn !== loading) return;
-    const t0 = c.currentTime + .15 - at, nodes = [];
+    if (show) { say("Loading the song…"); await Promise.all([linesReady, deep].map(p => p?.catch(() => {}))); if (turn !== loading) return; }   // the text and the 3D head too
+    const go = c.currentTime + .15 + COUNT, t0 = go - at, nodes = [];
     for (const [data, out, shift] of [[voice, sound.voice, 0], [music, sound.music, info.trackStart[name]]]) {
       if (!data) continue;
       const n = c.createBufferSource(), from = at + shift;       // place in this recording
       if (from >= data.duration) continue;
-      n.buffer = data; n.connect(out); n.start(c.currentTime + .15 + Math.max(0, -from), Math.max(0, from)); nodes.push(n);
+      n.buffer = data; n.connect(out); n.start(go + Math.max(0, -from), Math.max(0, from)); nodes.push(n);
     }
-    moves = moved; playing = {t0, nodes}; $("play").textContent = "Replay"; $("stop").disabled = false; say("");
+    moves = moved; playing = {t0, go, at, nodes}; $("play").textContent = "Replay"; $("stop").disabled = false; say("");
   } catch (e) { say(e.message, true); }
 }
 
@@ -175,7 +202,7 @@ async function choose() {
   const up = info.shift[set.song + "/" + set.voice];
   notes = syllables.flatMap(s => s.notes.map((n, i) => ({t0: n.start * sec(), t1: (n.start + n.len) * sec(), midi: n.pitch + up, text: i ? "" : s.text})));
   next(0); state();
-  lines.set(song).then(ok => { if (!ok) say("This song has no sheet for the scrolling text."); }).catch(() => {});
+  linesReady = lines.set(song).then(ok => { if (!ok) say("This song has no sheet for the scrolling text."); }).catch(() => {});
 }
 // where we are, once per picture: seconds from bar 1, and the syllable that sounds
 let ended = false, time = null, held = null, at = -1, marked = [-1, -1], line = null;
@@ -185,7 +212,9 @@ function next(i) {                                  // dashed green: the syllabl
 }
 (function tick() {
   requestAnimationFrame(tick); if (!song) return;
-  time = playing ? sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0 : null; const beat = time / sec();
+  time = playing ? sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0 : null;
+  if (playing) { const left = playing.go - sound.c.currentTime, n = String(Math.ceil(left)); $("count").hidden = left <= 0; if (left > 0) { if ($("count").textContent !== n) $("count").textContent = n; time = Math.max(time, playing.at); } }
+  const beat = time / sec();
   if (playing && beat > song.beats + 2) { halt(); ended = true; }
   if (!playing) { time = held; at = -1; if (marked[0] !== -1 || marked[1] !== 0) next(0); line = null; return; }
   at = syllables.findIndex(s => beat >= s.start && beat < s.end);
@@ -195,14 +224,20 @@ function next(i) {                                  // dashed green: the syllabl
 })();
 const behind = background($("va"), $("vb")), lines = text($("lines"), () => ({t: playing ? time : held}), s => $("play").disabled || play(Math.max(0, s - .4)));
 let deep = null;
+let liveView = null;
 function look() {                                   // the video view, or Chimera's own boxes
-  document.querySelector("main").classList.toggle("video", set.view === "video"); for (const b of $("views").children) b.setAttribute("aria-checked", b.dataset.v === set.view);
+  document.querySelector("main").classList.toggle("video", set.view === "video"); document.querySelector("main").classList.toggle("live", set.view === "live");
+  if (set.view === "live") { halt(); liveView ??= import("/karaoke/live.js").then(m => m.live({canvas: $("live-head"), status: $("live-say"), start: $("live-start"), mode: $("live-mode"),
+    words: $("live-words"), speak: $("live-speak"), sources: $("live-sources"), knobs: $("live-knobs"), voice: () => set.voice, active: () => set.view === "live",
+    pickVoice: v => [...$("voices").children].find(b => b.dataset.v === v)?.click()})).catch(e => { $("live-say").textContent = "Live could not load: " + e.message; $("live-say").className = "bad"; }); } for (const b of $("views").children) b.setAttribute("aria-checked", b.dataset.v === set.view);
   behind.run(set.view === "video");
   for (const b of $("looks").children) b.setAttribute("aria-checked", b.dataset.v === set.look);
-  $("only").className = set.look; $("flat").hidden = set.look !== "flat"; $("deep").hidden = $("words").hidden = set.look === "flat";
+  for (const r of $("fx").children) r.hidden = !r.dataset.areas.split(" ").includes(set.look); $("s-fx").hidden = ![...$("fx").children].some(r => !r.hidden);
+  $("only").className = set.look; tint(); $("flat").hidden = set.look !== "flat"; $("deep").hidden = $("words").hidden = set.look === "flat";
   if (view && set.look !== "flat" && set.view === "video") deep ??= import("/karaoke/chimera-3d.js").then(m => m.figure($("deep"), $("words"), () => ({...now(), look: set.look, beat: playing ? time / sec() : null}))).catch(e => { console.error(e); say("The 3D singer could not be opened here.", true); });
 }
-const now = () => ({voice: set.voice, ring: !!set.ring, tele: moves, t: time, from: 0, syllable: at < 0 || !playing ? null : {key: at, text: syllables[at].text.replace(/[^\p{L}\p{N}'’]/gu, "")}});
+const tint = () => $("only").classList.toggle("reds", set.fx?.colours === "red");
+const now = () => ({fx: set.fx, voice: set.voice, ring: !!set.ring, tele: moves, t: time, from: 0, syllable: at < 0 || !playing ? null : {key: at, text: syllables[at].text.replace(/[^\p{L}\p{N}'’]/gu, "")}});
 
 $("play").onclick = $("again").onclick = () => play(); $("stop").onclick = () => { loading++; halt(); state(); };
 const full = () => document.fullscreenElement ? document.exitFullscreen() : $("stage").requestFullscreen().catch(() => {});
@@ -259,7 +294,7 @@ async function follow() {
   let turn = null;
   const step = async () => {
     const now = await getJson(api + "show", {report: {fps: await streamFps(), turn, start: playing ? Date.now() - 1000 * (sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0) : null, t: playing ? Math.round(time) : null, say: $("say").className ? $("say").textContent : "", ended: ended ? turn : null}}), want = now.set; ended = false;
-    const other = ["song", "voice", "ring"].some(k => set[k] !== want[k]), back = set.back !== want.back, seen = set.look !== want.look, small = set.small !== want.small; Object.assign(set, want); levels(); if (small) size(); if (seen) look();
+    const other = ["song", "voice", "ring"].some(k => set[k] !== want[k]), back = set.back !== want.back, seen = set.look !== want.look, small = set.small !== want.small; Object.assign(set, want); levels(); tint(); if (small) size(); if (seen) look();
     if (back) behind.set(set.back && "/karaoke/video/" + encodeURIComponent(set.back));
     below(set.below || "");
     if (other) { held = null; await choose(); }
@@ -286,6 +321,19 @@ try {
   for (const b of $("views").children) b.onclick = () => { set.view = b.dataset.v; save(); look(); };
   for (const b of $("looks").children) b.onclick = () => { set.look = b.dataset.v; save(); look(); };
   for (const b of $("rings").children) b.onclick = () => { set.ring = b.dataset.v; choose(); };
+  // The head's look and movement: the same settings as the Chimera box on Visuals (dashboard/params.py), here for this page only
+  const {singer: fxs} = await getJson("/api/config");
+  for (const p of fxs.filter(p => p.areas)) {
+    const r = document.createElement("div"), v = () => set.fx[p.key] ?? (p.keys ? p.default : +p.default); r.className = "set"; r.dataset.areas = p.areas.join(" "); r.title = p.info;
+    const tick = p.keys && "on" in p.keys, list = p.keys && !tick;
+    r.innerHTML = `<label for="fx-${p.key}"></label>` + (tick ? `<input type="checkbox" id="fx-${p.key}"><span></span>` : list ? `<select id="fx-${p.key}"></select><span></span>` : `<input type="range" id="fx-${p.key}" min="${p.slide[0]}" max="${p.slide[1]}" step="${p.slide[2]}"><output></output>`);
+    if (list) for (const [k, text] of Object.entries(p.keys)) r.children[1].append(new Option(text, k));
+    r.children[0].textContent = p.label.replace(/ \((%|°)\)$/, ""); const el = r.children[1], unit = p.label.match(/\((%|°)\)$/)?.[1] ?? "";
+    const show = () => { if (tick) el.checked = v() === "on"; else if (list) el.value = v(); else { el.value = v(); el.nextElementSibling.textContent = v() + unit; } tint(); };
+    el.oninput = () => { set.fx[p.key] = tick ? (el.checked ? "on" : "off") : list ? el.value : +el.value; show(); save(); }; r.show = show; show(); $("fx").append(r);
+  }
+  $("fx-reset").onclick = () => { set.fx = {}; save(); for (const r of $("fx").children) r.show(); };
+  look();
   await choose();
   view = await import("/karaoke/chimera-view.js"); view.head($("head"), now); view.head($("flat"), now, true); look(); view.pitch($("pitch"), now, () => notes);
   if (show) follow();

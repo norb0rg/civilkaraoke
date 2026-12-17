@@ -1,0 +1,75 @@
+# From "john mayer new light (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# The outro is written in two-note chords: the top note is sung. "4-0" is sung as "for-ty". Bar 104 has a whole note (G) without
+# words: left as a rest. Words of bars 32-33 and 103, which the sheet cuts off, from the karaoke PDF.
+title: New Light
+artist: John Mayer
+bpm: 124
+time: 4/4
+bars: 109
+# the text that scrolls over a video
+sheet: ~/Music/john mayer/john mayer new light (karaoke).pdf
+
+[Intro]
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |
+
+[Verse]
+_/1 I'm/.5/A3 the/.5/B3 boy/1/B3 in/.5/A3 your/.5/A3 | ot-/.5/A3 her/.5/A3 phone/.5/A3 ~/.5/B3 _/2 |
+_/1 Lighting/.5/A3 up/.5/B3 in-/.5/B3 side/.5/A3 your/.5/G3 dra-/.5/F#3 | wer/.5/G3 at/.5/F#3 home/1/E3 all/.5/G3 a-/.5/F#3 lone/1/E3 |
+_/1 Pus-/.5/A3 hing/.5/B3 for-/.5/B3 ty/.5/A3 in/.5/A3 the/.5/A3 | friend/1/A3 zone/1/B3 _/2 |
+_/1.5 We/.5/B3 talk/.5/B3 and/.5/A3 then/.5/G3 you/.5/F#3 | walk/.5/G3 a-/.5/F#3 way/1/E3 e-/.5/G3 very/.5/F#3 day/1/E3 |
+Oh,/2/C4 you/.5/C4 don't/.5/B3 think/.5/A3 ~/.5/G3 | twice/2/F#3 'bout/1/G3 me/.5/A3 ~/.5/G3 |
+_/1.5 And/.5/D3 may-/.5/G3 be/.5/A3 you'-/.5/B3 re/.5/A3 | right/1/B3 to/.5/C4 doubt/1/B3 me,/.5/A3 but/1/G3 |
+
+[Pre-Chorus]
+_/2.5 But/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 You're/.5/A3 gon-/.5/A3 na/.5/A3 | see/.5/A3 me/.5/D3 in/.5/D3 a/.5/D3 new/1/A3 light/.5/A3 ~/.5/G3 |
+
+[Chorus]
+_/2.5 Yeah,/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 To/.5/F#3 meet/.5/G3 you/.5/A3 | un-/.5/B3 der-/.5/C4 neath/.5/B3 the/.5/A3 moon-/.5/G3 ~/.5/E3 light/1/E3 |
+
+[Post-Chorus]
+Oh,/1.5/E4 I/.5/E4 want/.5/E4 a/.5/D4 take/1/D4 |
+two,/1/A3 _/.5 I/.5/D4 want/.5/D4 to/.5/C4 break-/1/C4 |
+through/1/B3 _/.5 I/.5/D4 wan-/.5/D4 na/.5/B3 know/.5/A3 the/.5/G3 | real/.75/G3 thing/.75/A3 a-/.5/B3 bout/1/A3 you/1/G3 |
+_/2.5 So/.5/A3 I/.5/A3 can/.5/A3 | see/.5/A3 you/.5/D3 in/.5/D3 a/.5/D3 new/1/A3 light/.5/A3 ~/.5/G3 | _/4 | _/4 |
+
+[Verse]
+_/1 Take/.5/A3 a/.5/B3 ride/1/B3 up/.5/A3 to/.5/A3 | Ma-/.5/A3 li-/.5/A3 bu/.5/A3 ~/.5/B3 _/2 |
+_/1 I/.5/A3 just/.5/B3 wan-/.5/B3 na/.5/A3 stay/.5/G3 to/.5/F#3 | look/.5/G3 at/.5/F#3 you,/1/E3 look/.5/G3 at/.5/F#3 you/1/E3 |
+_/.5 What/.5/B3 would/.5/B3 it/.5/B3 mat-/.5/B3 ter/.5/A3 if/.5/A3 your/.5/A3 | friends/1/A3 knew?/.5/A3 ~/.5/B3 _/2 |
+_/1.5 Who/.5/B3 cares/.5/B3 what/.5/A3 ot-/.5/G3 her/.5/F#3 | peo-/.5/G3 ple/.5/F#3 say/1/E3 a-/.5/G3 ny-/.5/F#3 way/1/E3 |
+Oh,/2/C4 we/.5/C4 can/.5/B3 go/.5/A3 ~/.5/G3 | far/2/F#3 from/1/G3 the/.5/A3 end/.5/G3 |
+_/1.5 And/.5/D3 make/.5/G3 a/.5/A3 new/.5/B3 world/.5/B3 | ~/1.5/D#4 to-/.5/B3 ge-/.5/A3 ther/.5/B3 ba-/.5/A3 by/.5/G3 |
+
+[Chorus]
+_/2.5 'Cause/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 You're/.5/F#3 gon-/.5/G3 na/.5/A3 | see/.5/B3 me/.5/C4 in/.5/B3 a/.5/A3 new/1/G3 light/.5/A3 ~/.5/E3 |
+_/2.5 Yeah,/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 To/.5/F#3 meet/.5/G3 you/.5/A3 | un-/.5/B3 der-/.5/C4 neath/.5/B3 the/.5/A3 moon-/1/G3 light/1/E3 |
+
+[Post-Chorus]
+Oh,/1.5/E4 I/.5/E4 want/.5/E4 a/.5/D4 take/1/D4 |
+two,/1/A3 _/.5 I/.5/D4 want/.5/D4 to/.5/C4 break-/1/C4 |
+through/1/B3 _/.5 I/.5/D4 wan-/.5/D4 na/.5/B3 know/.5/A3 the/.5/G3 | real/.75/G3 thing/.75/A3 a-/.5/B3 bout/1/A3 you/1/G3 |
+_/2.5 So/.5/A3 I/.5/A3 can/.5/A3 | see/.5/A3 you/.5/D3 in/.5/D3 a/.5/D3 new/1/A3 light/.5/A3 ~/.5/G3 |
+
+[Bridge and solo]
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |
+
+[Chorus]
+_/2.5 Yeah,/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 You/.5/F#3 gon-/.5/G3 na/.5/A3 | see/.5/B3 me/.5/C4 in/.5/B3 a/.5/A3 new/1/G3 light/.5/A3 ~/.5/E3 |
+_/2.5 Yeah,/.5/A3 if/.5/A3 you/.5/A3 | give/.5/A3 me/.5/D3 just/1/D3 one/1/C4 night/1/B3 |
+_/2.5 To/.5/F#3 meet/.5/G3 you/.5/A3 | un-/.5/B3 der-/.5/C4 neath/.5/B3 the/.5/A3 moon-/1/G3 light/1/E3 |
+
+[Outro]
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/A3 this?/.5/A3 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/G3 this/.5/G3 | love/.5/B3 that's/.5/A3 run-/.5/G3 ning/.5/F#3 through/.5/E3 my/.5/D3 veins/1/G3 | ~/.5/G3 for/.5/D3 you/1/D3 _/2 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/A3 this?/.5/A3 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/G3 this/.5/G3 | love/.5/B3 that's/.5/A3 run-/.5/G3 ning/.5/F#3 through/.5/E3 my/.5/D3 veins/1/G3 | ~/.5/G3 for/.5/A3 you/1/D3 _/2 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/A3 this?/.5/A3 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/G3 this/.5/G3 | love/.5/B3 that's/.5/C4 run-/.5/B3 ning/.5/A3 through/.5/G3 my/.5/A3 veins/1/E3 | ~/.5/E3 for/.5/D3 you/1/D3 _/2 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/A3 this?/.5/A3 |
+_/.5 What/.5/A3 do/.5/A3 I/.5/A3 do/.5/A3 with/.25/A3 all/.75/G3 this/.5/G3 |
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 |

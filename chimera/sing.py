@@ -47,7 +47,8 @@ def job(song, voice):
 
 def target(song, voice):
     """The finished file; its name changes with the notes, the words, the voice and the singer program."""
-    key = json.dumps(job(song, voice)) + str(SINGER.stat().st_mtime_ns if SINGER.exists() else 0)
+    key = json.dumps({**job(song, voice), "dict": str(DICT.relative_to(HOME))}) + str(SINGER.stat().st_mtime_ns if SINGER.exists() else 0)
+    # (the dictionary's place counts from this folder, so moving the folder doesn't make every recording again)
     return SUNG / f"{song['id']}-{voice}-{hashlib.sha1(key.encode()).hexdigest()[:10]}.mp3"
 
 

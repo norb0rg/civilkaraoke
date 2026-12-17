@@ -1,3 +1,5 @@
+import { TEXT, V, core } from "../colors.js";
+// src/ui/render/vector.ts
 /**
 * Drawing kit for the vector-display screens: glowing beams, Hershey labels, handles, IPA
 * glyphs drawn as strokes, and the shared glow pass. Coordinates are CSS pixels (the context is
@@ -5,31 +7,30 @@
 *
 * Beams are drawn additively ("lighter"), so where lines cross they get brighter, like a beam.
 */
-import { TEXT, V, core } from "../colors.js";
 /** Hershey Simplex first; anything it lacks (IPA, ², ×) falls back to Archivo, which covers IPA. */
-export const HERSHEY = "\"Hershey\", \"Archivo\", system-ui, sans-serif";
+var HERSHEY = "\"Hershey\", \"Archivo\", system-ui, sans-serif";
 /**
 * Canvas font. Hershey Light is a hairline at label sizes, so it is used only for display sizes
 * (20 px and up); smaller text is always Medium.
 */
-const LIGHT_MIN = 20;
-export const hfont = (size, weight = "l") => `${weight === "m" || size < LIGHT_MIN ? 500 : 300} ${size}px ${HERSHEY}`;
+var LIGHT_MIN = 20;
+var hfont = (size, weight = "l") => `${weight === "m" || size < LIGHT_MIN ? 500 : 300} ${size}px ${HERSHEY}`;
 /** the smallest canvas text, matching the 11 px floor in styles.css (tools/layout-lint.ts checks it) */
-export const LABEL_MIN = 11;
+var LABEL_MIN = 11;
 /** label sizes: what callers ask for, floored at LABEL_MIN */
-const labelSize = (o) => Math.max(o.size ?? LABEL_MIN, LABEL_MIN);
+var labelSize = (o) => Math.max(o.size ?? 11, 11);
 /** tracking: tight on small caps (wide gaps split single-stroke letters into loose strokes) */
-const labelTracking = (o, size) => Math.min(o.ls ?? .06, size < LIGHT_MIN ? .1 : Infinity) * size;
+var labelTracking = (o, size) => Math.min(o.ls ?? .06, size < LIGHT_MIN ? .1 : Infinity) * size;
 /** line colours are never text colours */
-const LINE_COLOURS = new Set([
+var LINE_COLOURS = /* @__PURE__ */ new Set([
 	V.blueDim,
 	V.blueMid,
 	V.frame
 ]);
-const labelColour = (o) => o.color && LINE_COLOURS.has(o.color) ? TEXT.label : o.color ?? V.blue;
-const hasLetterSpacing = typeof CanvasRenderingContext2D !== "undefined" && "letterSpacing" in CanvasRenderingContext2D.prototype;
+var labelColour = (o) => o.color && LINE_COLOURS.has(o.color) ? TEXT.label : o.color ?? V.blue;
+var hasLetterSpacing = typeof CanvasRenderingContext2D !== "undefined" && "letterSpacing" in CanvasRenderingContext2D.prototype;
 /** a path through screen points */
-export function pathOf(pts, close = false) {
+function pathOf(pts, close = false) {
 	const p = new Path2D();
 	if (pts.length === 0) return p;
 	p.moveTo(pts[0][0], pts[0][1]);
@@ -38,7 +39,7 @@ export function pathOf(pts, close = false) {
 	return p;
 }
 /** stroke a path as a glowing beam */
-export function beam(ctx, path, color, width, o = {}) {
+function beam(ctx, path, color, width, o = {}) {
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
 	ctx.globalAlpha = o.alpha ?? 1;
@@ -49,7 +50,6 @@ export function beam(ctx, path, color, width, o = {}) {
 	ctx.lineWidth = width;
 	ctx.stroke(path);
 	if (o.hot) {
-		// the whitish core is laid over the line, not added to it (adding saturates to white)
 		ctx.globalCompositeOperation = "source-over";
 		ctx.strokeStyle = core(color);
 		ctx.lineWidth = width * .42;
@@ -58,23 +58,23 @@ export function beam(ctx, path, color, width, o = {}) {
 	ctx.restore();
 }
 /** beam through points */
-export function beamPts(ctx, pts, color, width, o = {}) {
+function beamPts(ctx, pts, color, width, o = {}) {
 	if (pts.length < 2) return;
 	beam(ctx, pathOf(pts, o.close), color, width, o);
 }
 /** a single straight segment */
-export function seg(ctx, x0, y0, x1, y1, color, width, o = {}) {
+function seg(ctx, x0, y0, x1, y1, color, width, o = {}) {
 	const p = new Path2D();
 	p.moveTo(x0, y0);
 	p.lineTo(x1, y1);
 	beam(ctx, p, color, width, o);
 }
-export function ring(ctx, x, y, r, color, width = 1.2, o = {}) {
+function ring(ctx, x, y, r, color, width = 1.2, o = {}) {
 	const p = new Path2D();
 	p.arc(x, y, r, 0, Math.PI * 2);
 	beam(ctx, p, color, width, o);
 }
-export function dot(ctx, x, y, r, color, alpha = 1) {
+function dot(ctx, x, y, r, color, alpha = 1) {
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
 	ctx.globalAlpha = alpha;
@@ -85,7 +85,7 @@ export function dot(ctx, x, y, r, color, alpha = 1) {
 	ctx.restore();
 }
 /** a handle: ring with crosshair ticks */
-export function handle(ctx, x, y, color, r = 7, alpha = 1) {
+function handle(ctx, x, y, color, r = 7, alpha = 1) {
 	const t = 4;
 	const p = new Path2D();
 	p.arc(x, y, r, 0, Math.PI * 2);
@@ -105,7 +105,7 @@ export function handle(ctx, x, y, color, r = 7, alpha = 1) {
 * colour, on a black halo so traces never cut it. Dim text by colour (TEXT.label, TEXT.quiet);
 * alpha is for text fading in or out.
 */
-export function label(ctx, text, x, y, o = {}) {
+function label(ctx, text, x, y, o = {}) {
 	const size = labelSize(o);
 	ctx.save();
 	ctx.font = hfont(size, o.weight);
@@ -123,11 +123,11 @@ export function label(ctx, text, x, y, o = {}) {
 	const c = ctx;
 	if (o.moving) c.layoutMoving = true;
 	ctx.fillText(text, x, y);
-	c.layoutMoving = undefined;
+	c.layoutMoving = void 0;
 	ctx.restore();
 }
 /** Width of a label as label() would draw it (same font and letter spacing). */
-export function labelWidth(ctx, text, o = {}) {
+function labelWidth(ctx, text, o = {}) {
 	const size = labelSize(o);
 	ctx.save();
 	ctx.font = hfont(size, o.weight);
@@ -137,22 +137,22 @@ export function labelWidth(ctx, text, o = {}) {
 	return wd;
 }
 /** Words of a label broken into lines no wider than maxW. */
-export function wrapLabel(ctx, text, maxW, o = {}) {
+function wrapLabel(ctx, text, maxW, o = {}) {
 	const lines = [];
 	for (const word of text.split(/\s+/)) {
 		const last = lines[lines.length - 1];
-		if (last !== undefined && labelWidth(ctx, `${last} ${word}`, o) <= maxW) lines[lines.length - 1] = `${last} ${word}`;
+		if (last !== void 0 && labelWidth(ctx, `${last} ${word}`, o) <= maxW) lines[lines.length - 1] = `${last} ${word}`;
 		else lines.push(word);
 	}
 	return lines;
 }
 /** line height of labelBlock() */
-export const blockLineH = (size = LABEL_MIN) => Math.max(size, LABEL_MIN) * 1.6;
+var blockLineH = (size = 11) => Math.max(size, 11) * 1.6;
 /**
 * A message wrapped to maxW with its lines centred on y (placeholders like "start audio to see
 * them vibrate"), so it never runs off a narrow screen.
 */
-export function labelBlock(ctx, text, x, y, maxW, o = {}) {
+function labelBlock(ctx, text, x, y, maxW, o = {}) {
 	const size = labelSize(o);
 	const lines = wrapLabel(ctx, text, maxW, o);
 	const lh = blockLineH(size);
@@ -160,7 +160,7 @@ export function labelBlock(ctx, text, x, y, maxW, o = {}) {
 	lines.forEach((line, i) => label(ctx, line, x, y0 + i * lh, o));
 }
 /** Chaikin corner cutting (closed shapes), for soft tissue the engine gives as coarse polygons */
-export function chaikin(p, it = 2) {
+function chaikin(p, it = 2) {
 	let q = p.length > 1 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1] ? p.slice(0, -1) : p.slice();
 	for (let k = 0; k < it; k++) {
 		const o = [];
@@ -172,11 +172,8 @@ export function chaikin(p, it = 2) {
 	}
 	return q.length ? [...q, q[0]] : q;
 }
-// ------------------------------------------------------------------ IPA as strokes
-// Latin letters come from the Hershey font; vowels it lacks are built from strokes or from font
-// glyphs turned and mirrored; anything else falls back to the font stack (Archivo has IPA).
 /** Draw an IPA symbol centred on x with its baseline at y. Decorative: give the screen a text equivalent. */
-export function ipaGlyph(ctx, x, y, ipa, size, color, alpha = 1) {
+function ipaGlyph(ctx, x, y, ipa, size, color, alpha = 1) {
 	const xh = size * .5;
 	const r = xh * .48;
 	const cy = y - xh / 2;
@@ -249,12 +246,11 @@ export function ipaGlyph(ctx, x, y, ipa, size, color, alpha = 1) {
 		default: return glyph(ipa);
 	}
 }
-// ------------------------------------------------------------------ the glow
 /**
 * One reduced-resolution glow layer: the finished frame is copied down, blurred there (cheap:
 * a fraction of the pixels), and added back on top. sigma is the halo radius in CSS px.
 */
-export class Glow {
+var Glow = class {
 	sigma;
 	alpha;
 	down;
@@ -284,7 +280,6 @@ export class Glow {
 		if (this.canFilter) s.filter = "none";
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		// screen, not add: the halo brightens around a line without bleaching the line itself
 		ctx.globalCompositeOperation = "screen";
 		ctx.globalAlpha = this.alpha;
 		ctx.imageSmoothingEnabled = true;
@@ -292,4 +287,5 @@ export class Glow {
 		ctx.drawImage(this.small, 0, 0, W, H);
 		ctx.restore();
 	}
-}
+};
+export { Glow, HERSHEY, LABEL_MIN, beam, beamPts, blockLineH, chaikin, dot, handle, hfont, ipaGlyph, label, labelBlock, labelWidth, pathOf, ring, seg, wrapLabel };

@@ -1,14 +1,15 @@
-let module = null;
-let exports = null;
-let loading = null;
+// src/wasm/chimera.ts
+var module = null;
+var exports = null;
+var loading = null;
 /** Compile and instantiate the engine (once). `source`: the wasm bytes or a URL (default: the bundled build). */
-export function initChimera(source) {
+function initChimera(source) {
 	if (loading) return loading;
 	loading = (async () => {
 		let mod;
 		if (source && typeof source !== "string") mod = await WebAssembly.compile(source);
 		else {
-			const url = source ?? (await import("./chimera.wasm?url")).default;
+			const url = source ?? (await import("./chimera2.js")).default;
 			const res = await fetch(url);
 			if (!res.ok) throw new Error(`engine: ${url}: HTTP ${res.status}`);
 			mod = await WebAssembly.compile(await res.arrayBuffer());
@@ -20,11 +21,11 @@ export function initChimera(source) {
 	loading.catch(() => loading = null);
 	return loading;
 }
-export function chimeraReady() {
+function chimeraReady() {
 	return exports !== null;
 }
 /** The compiled module, for the AudioWorklet's own instance. */
-export function chimeraModule() {
+function chimeraModule() {
 	if (!module) throw new Error("engine not loaded (await initChimera())");
 	return module;
 }
@@ -32,10 +33,10 @@ function x() {
 	if (!exports) throw new Error("engine not loaded (await initChimera())");
 	return exports;
 }
-const enc = new TextEncoder();
-const dec = new TextDecoder();
+var enc = new TextEncoder();
+var dec = new TextDecoder();
 /** Call the engine's JSON interface (crates/chimera-wasm/src/api.rs); throws on an engine error. */
-export function call(fn, args = {}) {
+function call(fn, args = {}) {
 	const e = x();
 	const bytes = enc.encode(JSON.stringify({
 		fn,
@@ -50,3 +51,4 @@ export function call(fn, args = {}) {
 	if (status !== 0) throw new Error(`engine ${fn}: ${v.error}`);
 	return v;
 }
+export { call, chimeraModule, chimeraReady, initChimera };

@@ -1,0 +1,32 @@
+{
+ "profile": "1 - Ink & Sigil",
+ "note": "Measured from the six posts (k-means on the screenshots), then named. Use 2-3 inks per visual plus black, like a print run.",
+ "inks": [
+  {"name": "premiere_red",   "hex": "#D7113A", "from": "Grand Premiere 11.12", "role": "main red; halos round black sigils, liquid gradient"},
+  {"name": "klubben_coral",  "hex": "#F63952", "from": "Klubben 12.12",        "role": "red-pink for halftone, grids, bands"},
+  {"name": "riso_vermilion", "hex": "#E5482F", "from": "Medieval Night 28.08", "role": "risograph red-orange, crosses, woodcut fills"},
+  {"name": "h2o_pink",       "hex": "#FA5083", "from": "H2O week",             "role": "hot pink, misregistered second print"},
+  {"name": "wordmark_red",   "hex": "#ED2024", "from": "website wordmark SVG", "role": "the wordmark's own red"},
+  {"name": "ultramarine",    "hex": "#2F039C", "from": "Klubben 12.12",        "role": "deep violet-blue duotone partner of coral"},
+  {"name": "drom_violet",    "hex": "#5930E2", "from": "Klubben Dröm 18.12",   "role": "ultraviolet text and ink blobs"},
+  {"name": "mauve",          "hex": "#AE4674", "from": "Klubben 12.12",        "role": "where coral prints on blue; soft shadows"},
+  {"name": "toner_black",    "hex": "#0F0505", "from": "all",                  "role": "black ink, never pure #000"},
+  {"name": "plum_night",     "hex": "#1A000D", "from": "Marshall video",       "role": "darkness, vignettes"},
+  {"name": "plum_haze",      "hex": "#3C0220", "from": "Marshall video",       "role": "haze, smoke"},
+  {"name": "spark_pink",     "hex": "#FF4F96", "from": "Marshall video",       "role": "light streaks, sparks, glow"},
+  {"name": "outline_white",  "hex": "#F8F5FA", "from": "Marshall video",       "role": "outlined wordmark on dark"},
+  {"name": "fog_grey",       "hex": "#847676", "from": "Grand Premiere 11.12", "role": "warm grey of the liquid gradient"},
+  {"name": "olive",          "hex": "#676828", "from": "H2O week",             "role": "second ink with hot pink; nouveau ribbons"},
+  {"name": "acid_yellow",    "hex": "#E2E82D", "from": "Klubben Dröm 18.12",   "role": "rare accent block"},
+  {"name": "sage_paper",     "hex": "#C7CCA7", "from": "Medieval Night 28.08", "role": "paper (only for full-frame cards, not overlays)"},
+  {"name": "paper_white",    "hex": "#F2F6F7", "from": "Klubben Dröm 18.12",   "role": "paper (only for full-frame cards, not overlays)"}
+ ],
+ "pairs": [
+  ["premiere_red", "toner_black", "fog_grey"],
+  ["klubben_coral", "ultramarine"],
+  ["riso_vermilion", "sage_paper"],
+  ["h2o_pink", "olive"],
+  ["drom_violet", "toner_black", "paper_white"],
+  ["plum_night", "spark_pink", "outline_white"]
+ ]
+}

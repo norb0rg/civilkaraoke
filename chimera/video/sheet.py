@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 DPI = 300
+AHEAD = 12          # song words the PDF may leave out in one place (repeats, ad-libs)
 GREY = 170            # darker than this is ink, when looking for rows and words
 
 
@@ -44,37 +45,109 @@ def lengths(row, cell):
 
 
 def load(pdf, lines):
-    """lines: the lyric lines as text. Gives (ink 0..1 as one long strip, [(top, bottom, [(from, to) of each word]) of each
-    lyric line in it])."""
+    """lines: the lyric lines as text. Gives (ink 0..1 as one long strip, [(top, bottom, [(from, to, top, bottom) of each
+    word]) of each lyric line in it]).
+
+    The song's words are followed in order through the PDF's rows: a row whose word lengths are the next words of the song
+    is a lyric row (chord and heading rows don't fit and are passed). So a song line may run over two rows, and a row may
+    hold the end of one line and the start of the next; each word keeps the row it was found in."""
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["pdftoppm", "-r", str(DPI), "-gray", "-png", str(pdf), f"{tmp}/p"], check=True)
         pages = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(Path(tmp).glob("p-*.png"))]
-    want = [[len(w) for w in line.split()] for line in lines]
+    stream = [(n, len(w)) for n, line in enumerate(lines) for w in line.split()]       # (line, letters) of every word
     rows = [(page, a, b) for page in pages for a, b in rows_of(page)]
-    # The width of a letter: the one with which most lyric lines are found.
-    def find(cell):
-        found = []
+
+    def close(got, want):
+        return all(abs(g - w) <= (1 if w > 3 else 0) for g, w in zip(got, want)) and len(got) == len(want)
+
+    def follow(cell):
+        """[(row index, position in the stream of its first word, its words)] for the rows that carry the song's words.
+        A row may be found a little ahead (song words the PDF doesn't have are passed), but only rows of three words
+        or more may jump ahead, so a short chord row can't pull the reading off course."""
+        at, used = 0, []
         for i, (page, a, b) in enumerate(rows):
-            if len(found) < len(want) and lengths(page[a:b], cell) == want[len(found)]:
-                found.append(i)
-        return found
-    cell = max(np.arange(16, 60, .25), key=lambda c: len(find(c)))
-    found = find(cell)
-    if len(found) < len(want):
-        raise SystemExit(f"The PDF and the song file differ: no row found for line {len(found) + 1}, {lines[len(found)]!r}")
-    # Everything from the heading just above the first lyric line (with its chords) to the end, with normal distances between pages.
-    pitch = float(np.median([rows[i][2] - rows[i - 1][2] for i in found if rows[i][0] is rows[i - 1][0]]))
+            if at >= len(stream):
+                break
+            ws = words(page[a:b], cell)
+            got = [round((x1 - x0) / cell + .15) for x0, x1 in ws]
+            if not got:
+                continue
+            for skip in range(0, AHEAD + 1 if len(got) >= 3 else 1):
+                if close(got, [k for _, k in stream[at + skip:at + skip + len(got)]]):
+                    used.append((i, at + skip, ws)); at += skip + len(got); break
+        return used, sum(len(ws) for _, _, ws in used)
+
+    cell = max(np.arange(16, 60, .25), key=lambda c: follow(c)[1])
+    used, covered = follow(cell)
+    if covered < .8 * len(stream):
+        raise SystemExit(f"The PDF and the song file differ too much: {covered} of {len(stream)} words found")
+    # Everything from the heading just above the first lyric row (with its chords) to the end, with normal distances between pages.
+    found = [i for i, _, _ in used]
+    pitch = float(np.median([rows[i][2] - rows[i - 1][2] for i in found if i and rows[i][0] is rows[i - 1][0]] or [rows[found[0]][2] - rows[found[0]][1]]))
     first = max(0, found[0] - 2)
     left = min(int(np.flatnonzero((page[a:b] < GREY).any(0))[0]) for page, a, b in rows[first:]) - 4
     right = max(int(np.flatnonzero((page[a:b] < GREY).any(0))[-1]) for page, a, b in rows[first:]) + 5
-    parts, places, y, before = [], {}, 0, None
+    parts, where, y, before = [], {}, 0, None
     for i, (page, a, b) in enumerate(rows[first:], first):
         if before is not None:
             space = a - before[1] if before[0] is page else int(pitch - (b - a))
             parts.append(np.zeros((max(space, 0), right - left), np.float32)); y += max(space, 0)
-        ink = np.clip((245 - page[a:b, left:right].astype(np.float32)) / 200, 0, 1)
-        places[i] = (y, y + b - a, [(x0 - left, x1 - left) for x0, x1 in words(page[a:b], cell)]); parts.append(ink); y += b - a; before = (page, b)
-    return np.vstack(parts), [places[i] for i in found]
+        parts.append(np.clip((245 - page[a:b, left:right].astype(np.float32)) / 200, 0, 1)); where[i] = (y, y + b - a); y += b - a; before = (page, b)
+    places = [[None, None, []] for _ in lines]
+    for i, at, ws in used:
+        top, bottom = where[i]
+        for k, (x0, x1) in enumerate(ws):
+            line = places[stream[at + k][0]]
+            line[0] = top if line[0] is None else min(line[0], top); line[1] = bottom if line[1] is None else max(line[1], bottom)
+            line[2].append((x0 - left, x1 - left, top, bottom))
+    known = [i for i, p in enumerate(places) if p[0] is not None]
+    for i, p in enumerate(places):
+        if p[0] is None:
+            before = max((k for k in known if k < i), default=None); after = min((k for k in known if k > i), default=None)
+            near = places[before if after is None else after if before is None else before]
+            if before is not None and after is not None:
+                u = (i - before) / (after - before); y0 = places[before][1] + (places[after][0] - places[before][1]) * u
+                p[0], p[1] = int(y0), int(y0) + (near[1] - near[0])
+            else:
+                p[0], p[1] = near[0], near[1]
+    for p in places:                      # a word that wasn't found: nothing to light up, at the start of its line
+        n = len(lines[places.index(p)].split())
+        while len(p[2]) < n:
+            p[2].append((0, 0, p[0], p[1]))
+    return np.vstack(parts), [tuple(p) for p in places]
+
+
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def typeset(one, size=46):
+    """The lyric lines of the song file set in type, one row each, a gap before every new section. Same result as load()."""
+    from PIL import Image, ImageDraw, ImageFont
+    font, pitch, gap = ImageFont.truetype(FONT, size), int(size * 1.5), int(size * 1.1)
+    rows, y, section = [], 0, None
+    for l in one["lines"]:
+        if section is not None and l["section"] != section:
+            y += gap
+        section = l["section"]
+        words, word = [], ""
+        for syl in l["syllables"]:
+            word += syl["text"]
+            if not syl["joined"]:
+                words.append(word); word = ""
+        if word:
+            words.append(word)
+        rows.append((y, words)); y += pitch
+    space = font.getlength(" ")
+    width = int(max(sum(font.getlength(w) for w in ws) + space * (len(ws) - 1) for _, ws in rows)) + 8
+    picture = Image.new("L", (width, y + 8), 0)
+    draw, places = ImageDraw.Draw(picture), []
+    for top, ws in rows:
+        x, spots = 4.0, []
+        for w in ws:
+            draw.text((x, top), w, font=font, fill=255)
+            end = x + font.getlength(w); spots.append((int(x), int(end), top, top + int(size * 1.2))); x = end + space
+        places.append((top, top + int(size * 1.2), spots))
+    return np.asarray(picture, np.float32) / 255, places
 
 
 if __name__ == "__main__":
@@ -83,7 +156,13 @@ if __name__ == "__main__":
     import song
     one = song.load(song.SONGS / f"{sys.argv[1]}.song")
     text = ["".join(s["text"] + ("" if s["joined"] else " ") for s in l["syllables"]).strip() for l in one["lines"]]
-    ink, places = load(one["sheet"], text)
+    try:
+        if not one["sheet"]:
+            raise SystemExit("no PDF")
+        ink, places = load(one["sheet"], text)
+    except SystemExit as why:                   # no PDF, or its rows don't match the song file: the song file's own text
+        print(f"Drawn from the song file instead ({why})", file=sys.stderr)
+        ink, places = typeset(one)
     picture = np.full((*ink.shape, 4), 255, np.uint8)
     picture[:, :, 3] = ink * 255
     cv2.imwrite(sys.argv[2], picture)

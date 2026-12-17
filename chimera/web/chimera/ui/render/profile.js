@@ -1,25 +1,26 @@
-import { rotateAbout, dist, catmullRom } from "./geom.js";
+import { catmullRom, dist, rotateAbout } from "./geom.js";
+// src/ui/render/profile.ts
 /** the visible part of the head, in body cm */
-export const VIEW = {
+var VIEW = {
 	x0: -7.5,
 	x1: 10.25,
 	y0: -4.55,
 	y1: 19.9
 };
 /** the jaw's rotation (radians, about the condyle) for an opening at the incisors */
-export function jawAngle(model, jaw) {
+function jawAngle(model, jaw) {
 	const t = model.tract;
 	return -Math.max(-.2, Math.min(3, jaw)) * t.scale / dist(t.P(-2.5, 10.5), t.P(6.95, 7.75));
 }
 /** template point → body point carried by the jaw */
-export function jawFn(model, a) {
+function jawFn(model, a) {
 	const t = model.tract;
 	const condyle = t.P(-2.5, 10.5);
 	const phi = jawAngle(model, a.jaw);
 	return (x, y) => rotateAbout(t.P(x, y), condyle, phi);
 }
 /** an ellipse; rotation is in screen space (y down), as the MRI renderer had it: negated for body space */
-export function ellipse(c, rx, ry, rot = 0, n = 40) {
+function ellipse(c, rx, ry, rot = 0, n = 40) {
 	const cr = Math.cos(-rot), sr = Math.sin(-rot);
 	const o = [];
 	for (let i = 0; i <= n; i++) {
@@ -53,9 +54,9 @@ function roundRect(p0, p1, r) {
 	return o;
 }
 /** the posterior pharyngeal wall's x at height y (template cm) */
-export const wallX = (y) => -1.2 - .025 * y;
+var wallX = (y) => -1.2 - .025 * y;
 /** facial profile in true body coordinates (the tract's P() compresses the oral region's x, which would flatten the nose) */
-export function bodyPoint(model) {
+function bodyPoint(model) {
 	const k = model.tract.scale;
 	const ph = model.bodyParams.pharynx;
 	return (x, y) => ({
@@ -63,7 +64,7 @@ export function bodyPoint(model) {
 		y: (y < 7 ? 7 - (7 - y) * ph : y) * k
 	});
 }
-export function buildProfile(model, f, a) {
+function buildProfile(model, f, a) {
 	const t = model.tract;
 	const P = (x, y) => t.P(x, y);
 	const J = jawFn(model, a);
@@ -114,7 +115,7 @@ export function buildProfile(model, f, a) {
 		const x0 = wallX(y0) - 2.25;
 		vertebrae.push(roundRect(P(x0, y0 + 1.4), P(x0 + 1.6, y0), .32 * k));
 	}
-	const palRaw = [
+	const palOral = [
 		[1, 9.6],
 		[1.8, 9.92],
 		[2.7, 10.18],
@@ -125,9 +126,7 @@ export function buildProfile(model, f, a) {
 		[6.15, 9.36],
 		[6.55, 9.15],
 		[7, 9.6]
-	];
-	const palOral = palRaw.map(([x, y]) => t.P(x, y));
-	// the mandible's body only: its ramus is lateral, not in the midsagittal plane
+	].map(([x, y]) => t.P(x, y));
 	const jb = f.jawBone.filter((p) => p.x > .8 * k);
 	const g = f.glottis;
 	const hy = {
@@ -411,7 +410,7 @@ export function buildProfile(model, f, a) {
 * and every so often back to straight ahead. Pitch is up (+) and down; yaw is out of the
 * midsagittal plane (towards the viewer of the side view).
 */
-export class Gaze {
+var Gaze = class {
 	pitch = 0;
 	yaw = 0;
 	toPitch = 0;
@@ -433,4 +432,5 @@ export class Gaze {
 		this.pitch += (this.toPitch - this.pitch) * ease;
 		this.yaw += (this.toYaw - this.yaw) * ease;
 	}
-}
+};
+export { Gaze, VIEW, bodyPoint, buildProfile, ellipse, jawAngle, jawFn, wallX };

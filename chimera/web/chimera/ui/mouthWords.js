@@ -1,17 +1,18 @@
+import { hfont, label, labelWidth, seg } from "./render/vector.js";
+// src/ui/mouthWords.ts
 /**
 * Words at the mouth: the syllable being sung or the word being spoken, written just in front of
 * the lips as it sounds. When the next one starts, it shrinks, dims and flies up and away, so a
 * fast scat run leaves a short trail instead of a pile-up.
 */
-import { hfont, label, LABEL_MIN, labelWidth, seg } from "./render/vector.js";
 /** how long a word takes to fly off (s) */
-const FADE = .45;
+var FADE = .45;
 /**
 * The trail at `clock` given the word sounding now: a new key starts a new entry and sends the
 * last one off; the same key coming back while its entry is still flying off brings it back
 * (a brief gap in what is being said is not a new word).
 */
-export function advanceTrail(t, word, clock) {
+function advanceTrail(t, word, clock) {
 	const e = t.entries;
 	const top = e[e.length - 1];
 	if (top && word && top.word.key === word.key) top.left = null;
@@ -29,7 +30,7 @@ export function advanceTrail(t, word, clock) {
 * `facing` is where the face looks on screen, fixed or sampled each frame: 1 writes to the right of the lips, −1 to the left (a
 * head turned to face left), so the word is always in the open space in front of the mouth.
 */
-export function mouthWords(now, color, facing = 1) {
+function mouthWords(now, color, facing = 1) {
 	const t = { entries: [] };
 	const trail = t.entries;
 	let clock = 0;
@@ -43,8 +44,6 @@ export function mouthWords(now, color, facing = 1) {
 		const lx = r.X(lips.pos), ly = r.Y(lips.pos);
 		const x0 = lx + side * r.pxPerCm * 1.2;
 		const ahead = side > 0 ? w - x0 - 14 : x0 - 14;
-		// no room in front of the mouth (a narrow screen the head fills): the words go under the chin,
-		// below the neck, and fall away downwards
 		const below = ahead < 60;
 		const base = Math.max(26, Math.min(64, r.pxPerCm * 1.7));
 		const by = Math.min(h - 14, ly + r.pxPerCm * 18);
@@ -55,23 +54,19 @@ export function mouthWords(now, color, facing = 1) {
 			const text = wd.text.toUpperCase();
 			ctx.font = hfont(base, "m");
 			const wide = ctx.measureText(text).width * 1.08;
-			// label() draws nothing under LABEL_MIN: a word that wouldn't fit in front of the mouth even
-			// at that size goes under the chin, where the whole width is free
-			const under = below || wide * LABEL_MIN / base > ahead;
+			const under = below || wide * 11 / base > ahead;
 			const room = under ? w - 16 : ahead;
 			const size = (wide > room ? base * room / wide : base) * (1 - .55 * u);
-			const alpha = left === null ? 1 : .75 * (1 - u) ** 1.5;
 			const o = {
 				size,
 				color,
 				weight: "m",
 				ls: .05,
-				alpha,
+				alpha: left === null ? 1 : .75 * (1 - u) ** 1.5,
 				moving: left !== null
 			};
 			if (left === null) newestUnder = under;
 			if (under) {
-				// centred by the width it is drawn at (the floor can make it wider than the size asked for)
 				const half = labelWidth(ctx, text, o) / 2;
 				label(ctx, text, Math.min(w - 8 - half, Math.max(8 + half, lx)), by + age * 120, {
 					...o,
@@ -88,3 +83,4 @@ export function mouthWords(now, color, facing = 1) {
 		});
 	};
 }
+export { advanceTrail, mouthWords };

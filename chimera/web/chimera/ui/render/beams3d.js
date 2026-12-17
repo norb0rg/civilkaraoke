@@ -1,3 +1,9 @@
+import { core } from "../colors.js";
+import * as THREE from "three";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+// src/ui/render/beams3d.ts
 /**
 * Glowing beams in 3D: an immediate-mode line kit over three.js fat lines, the 3D twin of the
 * canvas kit in vector.ts. Each frame the renderer begins, adds polylines (body cm) in a colour,
@@ -9,13 +15,8 @@
 * Colours are the palette's sRGB values passed straight through (the renderer outputs them
 * untransformed), so a beam here matches the same beam on a 2D screen.
 */
-import * as THREE from "three";
-import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { core } from "../colors.js";
 /** line widths (CSS px) the batches draw at; a beam takes the nearest */
-const WIDTHS = [
+var WIDTHS = [
 	.6,
 	.85,
 	1.05,
@@ -26,8 +27,8 @@ const WIDTHS = [
 	3.2
 ];
 /** A growable polyline of xyz points, reused between frames. */
-export class Poly {
-	a = new Float32Array(3 * 256);
+var Poly = class {
+	a = /* @__PURE__ */ new Float32Array(768);
 	n = 0;
 	reset() {
 		this.n = 0;
@@ -45,13 +46,13 @@ export class Poly {
 		this.a[i + 2] = z;
 		return this;
 	}
-}
-class Batch {
+};
+var Batch = class {
 	material;
 	mesh;
 	geo = new LineSegmentsGeometry();
-	pos = new Float32Array(0);
-	col = new Float32Array(0);
+	pos = /* @__PURE__ */ new Float32Array(0);
+	col = /* @__PURE__ */ new Float32Array(0);
 	pb = null;
 	cb = null;
 	cap = 0;
@@ -69,7 +70,6 @@ class Batch {
 		this.pos = pos;
 		this.col = col;
 		this.cap = cap;
-		// a fresh geometry: three keeps a GPU buffer per attribute, and the old ones go with it
 		this.geo.dispose();
 		this.geo = new LineSegmentsGeometry();
 		const pb = this.pb = new THREE.InstancedInterleavedBuffer(pos, 6, 1).setUsage(THREE.DynamicDrawUsage);
@@ -106,8 +106,8 @@ class Batch {
 		this.geo.dispose();
 		this.material.dispose();
 	}
-}
-const rgbCache = new Map();
+};
+var rgbCache = /* @__PURE__ */ new Map();
 function rgb(hex) {
 	let c = rgbCache.get(hex);
 	if (!c) {
@@ -121,7 +121,7 @@ function rgb(hex) {
 	}
 	return c;
 }
-export class Beams {
+var Beams = class {
 	group = new THREE.Group();
 	batches;
 	/** every line added from now on is this bright (1: as given): a renderer dims a part of what it draws */
@@ -203,4 +203,5 @@ export class Beams {
 	dispose() {
 		for (const b of this.batches) b.dispose();
 	}
-}
+};
+export { Beams, Poly };

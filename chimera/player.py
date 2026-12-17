@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import apc
 import sing
 import song as songs
 
@@ -240,7 +241,7 @@ def sheet(song, kind):
 
 
 def videos():
-    """The videos in ~/Videos, newest first."""
+    """The videos in ~/Videos, newest first (the Chimera tab's backgrounds, /karaoke/video/<name>)."""
     found = [f for f in VIDEOS.iterdir() if f.suffix.lower() in VIDEO_KINDS and not f.name.startswith(".")]
     return sorted(found, key=lambda f: -f.stat().st_mtime)
 
@@ -256,6 +257,8 @@ def handle_get(h):
         keep = ("id", "title", "artist", "bpm", "beats", "sections")
         return reply(h, 200, {"songs": [{**{k: s[k] for k in keep}, "tracks": sorted(t for t, f in s["tracks"].items() if Path(f).is_file())}
                                         for s in found.values()], "styles": STYLES, "errors": errors})
+    if path == "api/midi":                   # the keyboard plugged into the Pi, for the Live view on another computer
+        return apc.stream(h)
     if path == "api/clock":
         return reply(h, 200, {"time": time.time() * 1000})
     if path == "api/show":
@@ -268,7 +271,7 @@ def handle_get(h):
         return reply(h, 200, {"state": singer_state(found), "voices": {v: label for v, (label, _) in sing.VOICES.items()},
                               "shift": {f"{n}/{v}": sing.octave(s, v) for n, s in found.items() for v in sing.VOICES},
                               "trackStart": {n: mine.get(n, {}).get("trackStart", s["trackStart"]) for n, s in found.items()}})
-    if path == "api/videos":
+    if path == "api/videos":                 # the Chimera tab's background videos (its list to pick from)
         return reply(h, 200, {"videos": [{"name": f.name, "size": f.stat().st_size, "time": f.stat().st_mtime} for f in videos()]})
     part = path.split("/")
     if part[0] == "video" and len(part) == 2:
@@ -296,7 +299,7 @@ def handle_get(h):
         if one and len(part) == 3 and Path(one["tracks"].get(part[2], "/nothing")).is_file():
             return send_track(h, Path(one["tracks"][part[2]]))
         return reply(h, 404, {"error": "not found"})
-    file = (WEB / {"": "index.html", "stage": "stage.html", "singer": "singer.html", "videos": "videos.html"}.get(path, path)).resolve()
+    file = (WEB / {"": "index.html", "stage": "stage.html", "singer": "singer.html", "voice": "voice/index.html", "lab": "lab/index.html"}.get(path, path)).resolve()
     if not file.is_relative_to(WEB) or not file.is_file():
         return reply(h, 404, {"error": "not found"})
     kind = {".js": "text/javascript", ".ttf": "font/ttf", ".otf": "font/otf", ".wasm": "application/wasm"}.get(file.suffix) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"

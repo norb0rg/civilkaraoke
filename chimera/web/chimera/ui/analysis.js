@@ -1,14 +1,15 @@
+import { ARTIC_KEYS, NEUTRAL, TractMap, VOWELS, VOWEL_TARGETS, airwayAreas, airwayFrame, airwayModel, airwayTransfer, dropAirwayModel } from "../wasm/engine.js";
+import { bodyWeights } from "./body.js";
+// src/ui/analysis.ts
 /**
 * Main-thread acoustic model mirroring the worklet's airway (same topology & node counts, in the
 * engine): geometry frames for drawing, the transfer function and formants for display, and
 * vowel-space interpolation for the vowel map. Never runs inside the audio thread.
 */
-import { airwayModel, dropAirwayModel, airwayFrame, airwayAreas, airwayTransfer, TractMap, NEUTRAL, ARTIC_KEYS, VOWELS, VOWEL_TARGETS } from "../wasm/engine.js";
-import { bodyWeights } from "./body.js";
 /** Language-specific vowels that the planner sings but the vowel space leaves out: Mandarin's
 *  apical vowels ɿ ʅ and retracted u̠ ʊ̠, and Finnish's calibrated æ̞ u̝ ɑ̠, which would sit on
 *  top of the English u ʊ æ ɑ the map is drawn for. */
-const NOT_ON_THE_MAP = new Set([
+var NOT_ON_THE_MAP = /* @__PURE__ */ new Set([
 	"ɿ",
 	"ʅ",
 	"u̠",
@@ -17,7 +18,7 @@ const NOT_ON_THE_MAP = new Set([
 	"u̝",
 	"ɑ̠"
 ]);
-export class VoiceModel {
+var VoiceModel = class {
 	body;
 	/** the body's dimensions (blended, as the engine builds it) */
 	bodyParams;
@@ -38,27 +39,23 @@ export class VoiceModel {
 		this.tract = new TractMap(this.bodyParams);
 		this.nPh = this.model.nPh;
 		this.nOr = this.model.nOr;
-		// calibrated vowels of the presets, blended by the body's weights (as the engine plans them;
-		// the formants are a blend too, close to what this body produces)
 		const parts = bodyWeights(body).filter(([, w]) => w > 0).map(([n, w]) => ({
 			w,
 			table: VOWEL_TARGETS[n] ?? {}
 		}));
-		// the vowel space (chart, pad, readouts) leaves out the Mandarin-only vowels (NOT_ON_THE_MAP);
-		// the planner still sings them
 		this.vowels = VOWELS.filter((v) => !NOT_ON_THE_MAP.has(v.ipa) && parts.every((p) => p.table[v.ipa])).map((v) => {
 			const at = (f) => {
 				let acc = 0, ws = 0;
 				for (const p of parts) {
 					const x = f(p.table[v.ipa]);
-					if (x !== undefined) acc += p.w * x, ws += p.w;
+					if (x !== void 0) acc += p.w * x, ws += p.w;
 				}
-				return ws > 0 ? acc / ws : undefined;
+				return ws > 0 ? acc / ws : void 0;
 			};
 			const artic = {};
 			for (const k of ARTIC_KEYS) {
 				const x = at((t) => t.artic[k]);
-				if (x !== undefined) artic[k] = x;
+				if (x !== void 0) artic[k] = x;
 			}
 			return {
 				ipa: v.ipa,
@@ -103,10 +100,9 @@ export class VoiceModel {
 		const w = this.vowels.map((v) => {
 			const d1 = Math.log(F1 / v.F1) * 2.2;
 			const d2 = Math.log(F2 / v.F2);
-			const d = Math.hypot(d1, d2);
 			return {
 				v,
-				w: 1 / Math.pow(d + .02, 3)
+				w: 1 / Math.pow(Math.hypot(d1, d2) + .02, 3)
 			};
 		});
 		w.sort((p, q) => q.w - p.w);
@@ -147,4 +143,5 @@ export class VoiceModel {
 		if (branch === this.model.glottisPort) return .2;
 		return -1;
 	}
-}
+};
+export { VoiceModel };

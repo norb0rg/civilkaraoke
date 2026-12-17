@@ -43,7 +43,8 @@ function screen(canvas, draw, fitted) {
 
 // now(): {voice, ring (chosen), tele (TeleTrack or null), t (seconds from bar 1, null when not singing), syllable: {key, text} or null}
 // bare: only the head, at the left of the canvas, and the words from its mouth; no readouts
-export function head(canvas, now, bare = false) {
+// show(): optional {pressure, particles, grid, calipers} to switch parts of the drawing (the Voice tab); missing = as before
+export function head(canvas, now, bare = false, show = () => ({})) {
   const r = new AnatomyRenderer(), words = mouthWords(() => now().syllable, V.green);
   let formants = [], turn = 0, of = null;
   screen(canvas, (ctx, w, h, dt, elapsed) => {
@@ -57,7 +58,7 @@ export function head(canvas, now, bare = false) {
     if (tele?.t.voicing > .3) info.push(`Note ${noteName(tele.t.f0)} ${tele.t.f0.toFixed(0)} Hz`);
     if (s.syllable) info.push(`Syllable ${s.syllable.text}`);
     info.push(a.epilarynx >= RING - .05 ? "Ring on" : "Ring off");
-    r.draw(ctx, m, f, a, tele, {pressure: true, particles: true, grid: false, calipers: !bare}, {
+    r.draw(ctx, m, f, a, tele, {pressure: true, particles: true, grid: false, calipers: !bare, ...show()}, {
       hover: null, drag: null, showHandles: false, dt, formants: bare ? [] : formants, info: bare ? [] : info.map(x => x.toUpperCase()), slots: bare ? [] : [
         {label: "Tongue", value: vowel, color: V.green, ipa: vowel !== "-"},
         {label: "Jaw", value: a.jaw.toFixed(1), unit: "cm", color: V.red},

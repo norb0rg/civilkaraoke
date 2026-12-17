@@ -24,10 +24,15 @@ IDLE = 15.0                          # seconds without a page asking before it p
 
 
 def cpu_times():
-    """(busy, total) CPU time since boot, all cores together."""
-    v = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
-    idle = v[3] + v[4]
-    return sum(v) - idle, sum(v)
+    """[(busy, total), ...] CPU time since boot: first all cores together, then each core (cpu0, cpu1, ...)."""
+    out = []
+    for line in Path("/proc/stat").read_text().splitlines():
+        if not line.startswith("cpu"):
+            break
+        v = [int(x) for x in line.split()[1:9]]
+        idle = v[3] + v[4]
+        out.append((sum(v) - idle, sum(v)))
+    return out
 
 
 def memory():
@@ -142,7 +147,7 @@ class Errors:
 class Monitor:
     def __init__(self, tasks):
         self.names = [t for t in tasks if t != "feed"] + list(STEPS)
-        self.now = {"cpu": None, "ram": None, "cpuTemp": None, "fanRpm": None, "hailoTemp": None, "fps": {}, "feedFps": None, "wifi": None}
+        self.now = {"cpu": None, "cores": [], "ram": None, "cpuTemp": None, "fanRpm": None, "hailoTemp": None, "fps": {}, "feedFps": None, "wifi": None}
         self.asked = 0.0
         self.wake = threading.Event()
         self.hailo = None
@@ -219,15 +224,15 @@ class Monitor:
         while True:
             if self._idle():
                 last_cpu, last = None, {}
-                self.now.update({"cpu": None, "fps": {}})
+                self.now.update({"cpu": None, "cores": [], "fps": {}})
                 self.wake.clear()
                 self.wake.wait()
             try:
-                busy, total = cpu_times()
-                cpu = None
-                if last_cpu and total > last_cpu[1]:
-                    cpu = round(100 * (busy - last_cpu[0]) / (total - last_cpu[1]))
-                last_cpu = (busy, total)
+                times = cpu_times()
+                load = [round(100 * (b - ob) / (t - ot)) if t > ot else 0 for (b, t), (ob, ot) in zip(times, last_cpu)] \
+                    if last_cpu and len(last_cpu) == len(times) else []
+                cpu, cores = (load[0], load[1:]) if load else (None, [])
+                last_cpu = times
                 seen, fps = {}, {}
                 for name, pid in self._running():
                     found = encoder_bytes(pid)
@@ -237,7 +242,7 @@ class Monitor:
                         if old and old[0] == found[0]:
                             fps[name] = round((found[1] - old[1]) / found[2] / (seen[name][3] - old[3]), 1)
                 last = seen
-                self.now.update({"cpu": cpu, "ram": memory(), "cpuTemp": round(cpu_temp()), "fanRpm": fan_rpm(), "fps": fps})
+                self.now.update({"cpu": cpu, "cores": cores, "ram": memory(), "cpuTemp": round(cpu_temp()), "fanRpm": fan_rpm(), "fps": fps})
             except Exception as e:
                 print(f"monitor: {e}", flush=True)
             time.sleep(EVERY)

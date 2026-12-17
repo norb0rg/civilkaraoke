@@ -1,10 +1,11 @@
+import { TEXT, V } from "../colors.js";
+import { dot, ipaGlyph, label } from "./vector.js";
+// src/ui/render/readouts.ts
 /**
 * The face screen's readouts: formants and info lines in one corner, and four OP-1 style slots
 * (big numerals in each control's colour). Shared by the 2D and 3D anatomy views.
 */
-import { TEXT, V } from "../colors.js";
-import { dot, ipaGlyph, label, LABEL_MIN } from "./vector.js";
-export function drawReadouts(ctx, layout, formants, info, slots) {
+function drawReadouts(ctx, layout, formants, info, slots) {
 	if (layout.compact) return drawReadoutsCompact(ctx, layout, formants, info, slots);
 	const { w, h } = layout;
 	const fx = w - 18;
@@ -28,7 +29,7 @@ export function drawReadouts(ctx, layout, formants, info, slots) {
 			});
 		});
 		label(ctx, "HZ", fx, y + 64, {
-			size: LABEL_MIN,
+			size: 11,
 			color: V.amber,
 			align: "right"
 		});
@@ -36,7 +37,7 @@ export function drawReadouts(ctx, layout, formants, info, slots) {
 	}
 	for (const s of info) {
 		label(ctx, s, fx, y, {
-			size: LABEL_MIN,
+			size: 11,
 			color: TEXT.secondary,
 			align: "right",
 			ls: .14
@@ -82,7 +83,7 @@ function drawReadoutsCompact(ctx, layout, formants, info, slots) {
 			"F3"
 		].forEach((lab, i) => {
 			label(ctx, lab, 12 + i * cw, 18, {
-				size: LABEL_MIN,
+				size: 11,
 				color: V.amber,
 				ls: .12
 			});
@@ -94,12 +95,12 @@ function drawReadoutsCompact(ctx, layout, formants, info, slots) {
 		});
 	}
 	label(ctx, info.slice(0, 2).join("   "), 12, 36, {
-		size: LABEL_MIN,
+		size: 11,
 		color: TEXT.secondary,
 		ls: .12
 	});
 	if (info.length > 2) label(ctx, info.slice(2).join("   "), 12, 50, {
-		size: LABEL_MIN,
+		size: 11,
 		color: TEXT.secondary,
 		ls: .12
 	});
@@ -111,7 +112,7 @@ function drawReadoutsCompact(ctx, layout, formants, info, slots) {
 		const cx = 12 + i * cw;
 		dot(ctx, cx + 4, y0, 3, s.color);
 		label(ctx, s.label.toUpperCase(), cx + 12, y0 + 3, {
-			size: LABEL_MIN,
+			size: 11,
 			color: s.color,
 			ls: .14
 		});
@@ -124,9 +125,10 @@ function drawReadoutsCompact(ctx, layout, formants, info, slots) {
 			ls: .02
 		});
 		if (s.unit) label(ctx, s.unit.toUpperCase(), cx, by + 16, {
-			size: LABEL_MIN,
+			size: 11,
 			color: s.color,
 			ls: .14
 		});
 	});
 }
+export { drawReadouts };

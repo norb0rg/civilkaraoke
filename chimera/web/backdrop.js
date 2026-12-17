@@ -44,7 +44,8 @@ export function text(canvas, now, pick) {
         word.push(s); if (s.joined) continue;
         const letters = word.reduce((sum, p) => sum + p.text.length, 0), ts = [], share = []; let done = 0;
         for (const p of word) { ts.push(p.start * sec); share.push(done / letters); done += p.text.length; ts.push(Math.min(p.end, p.start + 1.5) * sec); share.push(done / letters); }      // a long note: filled soon, then held
-        words.push({top, bottom, x0: spots[n][0], x1: spots[n][1], ts, share}); n++; word = [];
+        const [x0, x1, t = top, b = bottom] = spots[n] || [0, 0]; words.push({top: t, bottom: b, x0, x1, ts, share}); n++; word = [];      // a word keeps its own row
+
       }
     });
     // Each line is at the height of the mouth halfway through its singing; changes of speed are spread out

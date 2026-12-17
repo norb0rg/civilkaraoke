@@ -36,16 +36,44 @@ DEFAULTS = SimpleNamespace(
     SONG="agony",        # the name of a file in songs/
     VOICE="male",        # "male", "female" or "child"
     RING="off",          # "on" = the singer's ring, a piercing, operatic tone
-    VIEW="head",         # "head" or "body" in 3D, or "flat": the head from the side
+    VIEW="head",         # "head", "roam" (the head wandering round) or "body" in 3D, or "flat": the head from the side
     OUTPUT="pi",         # where the sound is: "pi", or "pc" = the dashboard in a browser plays it (web/singer-sound.js)
     SINGER=100,          # how loud Chimera is, in %
     MUSIC="on",          # the backing track of the song
     MUSIC_LEVEL=50,      # how loud that is, in %
     DELAY=540,           # how long the sound waits for the picture, in milliseconds
+    # How the 3D head looks and moves (web/chimera-3d.js; the same defaults are in FX there). Moving: only the roaming head.
+    SIZE=100,            # how big, in % (100 = the picture's height)
+    WANDER=100,          # how far it wanders round the picture, in %
+    SPEED=100,           # how fast it wanders, in %
+    TURN=30,             # how far it turns to each side, in degrees
+    TILT=8,              # how far it tilts sideways, in degrees
+    NOD=30,              # how far the view drifts above and below it, in %
+    PULSE=40,            # how much it jumps nearer on each syllable and beat, in %
+    SING_ZOOM=40,        # how much nearer it comes while singing, in %
+    JUMPS=0,             # quick moves to another place now and then: how often, in %
+    SHAKE=0,             # shaking on loud, high notes, in %
+    INNER=100,           # how bright the throat, tongue and brain are, in %
+    BONE=100,            # the skull and jaw
+    OUTLINE=100,         # the outline of the face from the side
+    SHELL=100,           # the round lines of the head
+    FEATURES=100,        # eyes, nose, ears and lips
+    PARTICLES="on",      # the air through the throat as particles
+    PRESSURE="on",       # the airway coloured by its pressure
+    GRID="off",          # the airway's grid brighter
+    CALIPERS="off",      # the narrowest point measured
+    LIP_SKIN="on",       # the skin round the lips
+    MOUTH_WORDS="on",    # the sung word next to the mouth
+    READOUTS="off",      # the vocal tract numbers: formants, note, tongue, jaw, lips, soft palate
+    BIG_WORD="off",      # the sung word, big, beside the head
+    COLOURS="chimera",   # "chimera": its own colours, or "red": every line in shades of red (web/singer.html, #reds)
 )
+LOOK = ["SIZE", "WANDER", "SPEED", "TURN", "TILT", "NOD", "PULSE", "SING_ZOOM", "JUMPS", "SHAKE", "INNER", "BONE", "OUTLINE", "SHELL",
+        "FEATURES", "PARTICLES", "PRESSURE", "GRID", "CALIPERS", "LIP_SKIN", "MOUTH_WORDS", "READOUTS", "BIG_WORD", "COLOURS"]
+ON_OFF = [k for k in LOOK if getattr(DEFAULTS, k) in ("on", "off")]
 VHS_DELAY = 450          # and this much longer when the VHS look is on
 WIDTH, HEIGHT = 1280, 800    # the projector's own size
-FPS = 60                 # the hidden screen's speed; 30 a second are sent, and with 30 here some of those would be missed
+FPS = 30                 # the hidden screen's speed, the same as the 30 a second that are sent (60 cost much more, measured 2026-12-14)
 BAR = 56                 # height of the browser's bar "this tab is being shared", which isn't in the picture
 
 
@@ -57,7 +85,8 @@ def choices():
     for path in sorted(song.SONGS.glob("*.song")):
         titles[path.stem] = next((line[6:].strip() for line in path.read_text().splitlines() if line.startswith("title:")), path.stem)
     return {"SONG": titles, "VOICE": {v: label for v, (label, _) in sing.VOICES.items()}, "RING": {"off": "Off", "on": "On"},
-            "VIEW": {"head": "3D head", "body": "3D body", "flat": "Side view"}, "OUTPUT": {"pi": "Pi", "pc": "This computer"}, "MUSIC": {"on": "On", "off": "Off"}}
+            "VIEW": {"head": "3D head", "roam": "Roaming head", "body": "3D body", "flat": "Side view"}, "OUTPUT": {"pi": "Pi", "pc": "This computer"}, "MUSIC": {"on": "On", "off": "Off"},
+            "COLOURS": {"chimera": "Chimera's own", "red": "Reds"}, **{k: {"on": "On", "off": "Off"} for k in ON_OFF}}
 
 
 def parse_settings(words, base):
@@ -91,7 +120,8 @@ def tell(s, mute, vhs, below, do=None):
                          "below": below,                 # always on what plays below it: an effect, the camera or the Source video
                          "v-voice": 0 if silent else s.SINGER / 100, "with": s.MUSIC == "on", "v-music": 0 if silent else s.MUSIC_LEVEL / 100,
                          "pc": s.OUTPUT == "pc" and not mute, "pc-voice": s.SINGER / 100, "pc-music": s.MUSIC_LEVEL / 100,
-                         "delay": s.DELAY + (VHS_DELAY if vhs else 0), "small": vhs}, **({"do": do} if do else {})})
+                         "delay": s.DELAY + (VHS_DELAY if vhs else 0), "small": vhs,
+                         "fx": {k.lower(): getattr(s, k) for k in LOOK}}, **({"do": do} if do else {})})
 
 
 def vhs_on():

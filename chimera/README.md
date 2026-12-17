@@ -31,10 +31,10 @@ changing a song or the singer program prepares it again.
 - `sing.py`: song to job, voices, sound settings. `python3 sing.py agony male --words` lists every pronunciation. `web/singer.html`: the tab.
 - **View "Video"** (live, nothing is rendered): a looped video from `~/Videos`, the text of the song's PDF (`sheet:` in the song file) scrolling in the middle,
   and Chimera in the left corner with the words flying from its mouth: 3D head, 3D body (it sways to the beat and lifts its arms on high notes) or side view.
-  `web/chimera-3d.js`, with Chimera's own 3D code and three.js (`vendor/three`, MIT, only the files used). In the text each word fills with colour as it is sung. Click a word to sing from there, F = full screen. `web/backdrop.js`; the text comes from `video/sheet.py`.
+  `web/chimera-3d.js`, with Chimera's own 3D code and three.js (MIT, the version Chimera's package.json names, only the files used). In the text each word fills with colour as it is sung. Click a word to sing from there, F = full screen. `web/backdrop.js`; the text comes from `video/sheet.py`.
 - **View "Boxes"**: Chimera's head (with the "Ring on/off" line), Lyrics (click a syllable to sing from there) and Pitch (green = sheet, amber = what the
-  voice did). `web/chimera-view.js` draws them with Chimera's own drawing code in `web/chimera/`, which `viewer/build.sh` makes from `vendor/`
-  (only after an update). The movements are saved while singing, as `sung/*.tele` next to the mp3.
+  voice did). `web/chimera-view.js` draws them with Chimera's own drawing code in `web/chimera/`, which `voice-app/build.sh` builds from `vendor/` with
+  Chimera's own tools (Bun and Vite), together with the Voice tab (only after an update). The movements are saved while singing, as `sung/*.tele` next to the mp3.
 - Ring: the singer's ring, a narrowed throat for a piercing tone (`RING` in `sing.py`). It changes the sound, so on and off are prepared separately.
 
 - **As a layer** (since 2026-12-14): the "Singer" box on the Visuals page, below Visuals (`vis singer on|off`, then `play|pause|restart`; settings `vis singer name=value`).
@@ -58,9 +58,6 @@ filling with colour as it is sung, and the backing track. `--big` adds the line 
   by its word lengths; it stops if the PDF and the song file differ.
 - Timing: the notes of the song file, `bpm` and `track start`. The picture starts 3 seconds before the sound (`LEAD`).
 
-## Videos (tab "Videos", `/karaoke/videos`)
-Plays and downloads everything in `~/Videos`, newest first (`web/videos.html`).
-
 ## Song format
 Head (`title`, `artist`, `bpm`, `time`, `bars`, and for testing `track`, `track vocals` and `track start`: the second in the recording where bar 1 is; `sheet`: the PDF for the karaoke video), then sections in `[ ]`.
 Each text line is one line on screen.
@@ -72,3 +69,25 @@ Each text line is one line on screen.
 Every bar is checked: if the lengths don't add up, the song is refused and the page says which line and bar.
 
 Fonts: Gloock, Dela Gothic One and Syne (open licence, see `web/fonts/OFL-*.txt`).
+
+## Voice lab tab (`/karaoke/lab/`)
+A copy of the Voice tab for experiments, so the Voice tab stays as it is: `voice-lab/` has its own `overlay/` and `edits.py`
+(copied from `voice-app/` on 2026-12-17) and `voice-lab/build.sh` builds only the page, into `web/lab/` (the engine comes
+from `voice-app/build.sh`). It keeps its own saved settings in the browser (`lab:` in front of each key). Meant to replace
+the Chimera tab later.
+
+Play along (2026-12-17, `voice-lab/overlay/src/ui/song.ts`, `components/SongGuide.tsx`): pick a song with a backing
+track in the menu (Agony, It Ain't Me Babe, Rock With You) and press Play (or the APC's Play; Stop All = from the start).
+The voice is silent until a key is pressed; each press sings the syllable due at that moment of the track, at the key's
+pitch. Above the keys the song's notes fall and land on the key to play, moved by whole octaves to the keys shown.
+Holding a key sings the words that follow on it, planned as one run with Chimera's own tune planner (planSong), so they
+flow like Chimera's Sing button; another key, letting go or pausing stops the run and the keys are live again. A press
+where no words are due sings a wordless "ah".
+
+## Voice tab (`/karaoke/voice/`) and the Chimera build
+Chimera's own web app (its Sing page, all its screens and look), built from `vendor/chimera-vocal-synth` with our
+additions laid over a copy: `voice-app/overlay/` (the APC Key 25 from the Pi or this computer, the dashboard's top bar and
+the fold-left settings menu) and `voice-app/edits.py` (the few lines changed in Chimera's files). `voice-app/build.sh`
+(needs Bun in `~/.bun` and Rust with the wasm32 target) makes `web/voice/` and, in a second build from the same copy
+(`overlay/vite.parts.config.ts`), `web/chimera/`: the pieces the Chimera tab, its box and the projector import. Live sound needs a secure page (Edge flag, see
+`~/Documents/Markdown/CHIMERA-APP.md`).

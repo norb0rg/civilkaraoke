@@ -1,0 +1,25 @@
+{
+ "profile": "2 - Whole House",
+ "note": "Everything in profile 1, plus the colours of the rest of the account (video branding, Spice Lab, art posts). Measured from the screenshots.",
+ "inks": [
+  {"name": "ember_orange",    "hex": "#F96501", "from": "S TV video",          "role": "fire/stage light orange"},
+  {"name": "ember_red",       "hex": "#AC2107", "from": "S TV video",          "role": "deep stage red"},
+  {"name": "smoke_maroon",    "hex": "#410A0F", "from": "S TV video",          "role": "dark smoke"},
+  {"name": "lab_violet",      "hex": "#8D41F4", "from": "Spice Lab 22.07",     "role": "Spice Lab purple ground"},
+  {"name": "lab_deep",        "hex": "#240D4B", "from": "Spice Lab 22.07",     "role": "lace shadows"},
+  {"name": "sticker_grey",    "hex": "#B6B7BF", "from": "Spice Lab 22.07",     "role": "sticker outline, ovals"},
+  {"name": "periwinkle",      "hex": "#9FB4EE", "from": "Spice Lab July",      "role": "pale blue ground"},
+  {"name": "slate_ink",       "hex": "#3C455C", "from": "Spice Lab July",      "role": "scratchy drawn face"},
+  {"name": "cobalt",          "hex": "#465DE8", "from": "Spice Lab July",      "role": "dates, wordmark"},
+  {"name": "salon_coral",     "hex": "#E9503F", "from": "Spice Lab July",      "role": "SALON oval badges"},
+  {"name": "watercolor_rose", "hex": "#F87086", "from": "Geryon drawing",      "role": "red watercolour wash"},
+  {"name": "blush",           "hex": "#FBDADD", "from": "Geryon drawing",      "role": "pale pink paper"},
+  {"name": "pencil_grey",     "hex": "#737172", "from": "Lease contract",      "role": "pencil and woodcut lines"},
+  {"name": "dusk_umber",      "hex": "#84735E", "from": "Ghost musicians",     "role": "old-painting dusk"},
+  {"name": "deep_umber",      "hex": "#3E3526", "from": "Ghost musicians",     "role": "old-painting shadows"},
+  {"name": "moon_glow",       "hex": "#EEE9AE", "from": "Ghost musicians",     "role": "ghost light, moon"},
+  {"name": "brush_crimson",   "hex": "#9A2341", "from": "Red-blue brush",      "role": "brush stroke red"},
+  {"name": "brush_blue",      "hex": "#5A5A9E", "from": "Red-blue brush",      "role": "brush stroke blue"},
+  {"name": "studio_paper",    "hex": "#DEDEDE", "from": "Red-blue brush",      "role": "paper"}
+ ]
+}

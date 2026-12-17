@@ -142,7 +142,23 @@ def play_video(video, sound, output, delay):
         print("Playing", flush=True)
 
 
+def black():
+    """A black screen as the source: 16:9, a few pictures a second, next to nothing to encode."""
+    while True:
+        try:
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i",
+                            "color=c=black:s=704x396:r=10", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+                            "-pix_fmt", "yuv420p", "-g", "10", "-f", "rtsp", "-rtsp_transport", "tcp", OUT])
+        except KeyboardInterrupt:
+            return
+        print("The black stream stopped; starting again", flush=True)
+        time.sleep(2)
+
+
 def main():
+    if sys.argv[1:2] == ["black"]:
+        print("Source: a black screen -> http://192.168.1.18:8889/aw-source", flush=True)
+        return black()
     if len(sys.argv) < 3 or sys.argv[1] not in ("youtube", "video"):
         sys.exit("Use: source.py youtube <link> | video <file> [sound=on|off] [output=pi|pc] [delay=300]")
     kind, what, sound, output, delay = sys.argv[1], sys.argv[2], SOUND, OUTPUT, DELAY

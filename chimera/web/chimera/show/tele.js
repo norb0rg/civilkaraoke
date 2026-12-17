@@ -1,7 +1,8 @@
-export const TELE_VERSION = 1;
-const HEADER_BYTES = 48;
-const SCALARS = 11;
-export class TeleTrack {
+// src/show/tele.ts
+var TELE_VERSION = 1;
+var HEADER_BYTES = 48;
+var SCALARS = 11;
+var TeleTrack = class {
 	sampleRate;
 	hop;
 	frames;
@@ -14,12 +15,11 @@ export class TeleTrack {
 	data;
 	constructor(buf) {
 		if (buf.byteLength < HEADER_BYTES) throw new Error("telemetry file is too short for its header");
-		const magic = new TextDecoder().decode(new Uint8Array(buf, 0, 4));
-		if (magic !== "CHTL") throw new Error("not a CHIMERA telemetry file");
+		if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "CHTL") throw new Error("not a CHIMERA telemetry file");
 		const u = new DataView(buf);
 		const at = (i) => u.getUint32(4 + 4 * i, true);
 		const version = at(0);
-		if (version !== TELE_VERSION) throw new Error(`telemetry file version ${version}; this app reads ${TELE_VERSION}`);
+		if (version !== 1) throw new Error(`telemetry file version ${version}; this app reads 1`);
 		this.sampleRate = at(1);
 		this.hop = at(2);
 		this.frames = at(3);
@@ -89,4 +89,5 @@ export class TeleTrack {
 			beatStep
 		};
 	}
-}
+};
+export { TELE_VERSION, TeleTrack };

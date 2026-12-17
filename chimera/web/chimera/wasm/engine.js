@@ -1,39 +1,39 @@
+import { call } from "./chimera.js";
+import { CREATURE_VISUALS } from "../ui/creatureVisuals.js";
+// src/wasm/engine.ts
 /**
 * The engine as the UI uses it: constants, planners, G2P, the anatomy model and the creature
 * catalogue, all from the Rust engine (crates/chimera) through its JSON interface. Import only
 * after `initChimera()` has resolved (main.tsx does this before loading any UI module): the
 * constants below are read from the engine when this module loads.
 */
-import { call } from "./chimera.js";
-import { CREATURE_VISUALS } from "../ui/creatureVisuals.js";
-const CATALOG = call("catalog");
-export const NEUTRAL = CATALOG.neutral;
-export const BODY_MALE = CATALOG.bodies.male;
-export const BODY_FEMALE = CATALOG.bodies.female;
-export const BODY_CHILD = CATALOG.bodies.child;
-export const ARTIC_KEYS = CATALOG.articKeys;
-export const ARTIC_SPECS = CATALOG.articSpecs;
-export const DEFAULT_SOURCE = CATALOG.defaultSource;
+var CATALOG = call("catalog");
+var NEUTRAL = CATALOG.neutral;
+var BODY_MALE = CATALOG.bodies.male;
+var BODY_FEMALE = CATALOG.bodies.female;
+var BODY_CHILD = CATALOG.bodies.child;
+var ARTIC_KEYS = CATALOG.articKeys;
+var ARTIC_SPECS = CATALOG.articSpecs;
+var DEFAULT_SOURCE = CATALOG.defaultSource;
 /** label of the end-of-breath-group abduction (a live note can drop it when the next one starts) */
-export const EXHALE_LABEL = CATALOG.exhaleLabel;
+var EXHALE_LABEL = CATALOG.exhaleLabel;
 /** default hum note of the beatbox bass (MIDI) */
-export const BASS_NOTE = CATALOG.bassNote;
-export const BEAT_SOUNDS = CATALOG.beatSounds;
-export const BEAT_PRESETS = CATALOG.beatPresets;
+var BASS_NOTE = CATALOG.bassNote;
+var BEAT_SOUNDS = CATALOG.beatSounds;
+var BEAT_PRESETS = CATALOG.beatPresets;
 /** calibrated vowels per body: articulation and the formants it gives */
-export const VOWEL_TARGETS = CATALOG.vowelTargets;
-export const DEMO_SONGS = CATALOG.demoSongs;
+var VOWEL_TARGETS = CATALOG.vowelTargets;
+var DEMO_SONGS = CATALOG.demoSongs;
 /** reference vowels (IPA chart, vowel map) */
-export const VOWELS = CATALOG.vowels;
+var VOWELS = CATALOG.vowels;
 /** the creatures, with how each is drawn */
-export const CREATURES = CATALOG.creatures.map((c) => ({
+var CREATURES = CATALOG.creatures.map((c) => ({
 	...c,
 	visual: CREATURE_VISUALS[c.id]
 }));
-export const creatureById = (id) => CREATURES.find((c) => c.id === id);
-// ------------------------------------------------------------------ text → phonemes
+var creatureById = (id) => CREATURES.find((c) => c.id === id);
 /** IPA text → segments (stress marks, word breaks, multi-character symbols). */
-export function tokenizeIpa(text) {
+function tokenizeIpa(text) {
 	return call("tokenizeIpa", { text });
 }
 /**
@@ -41,21 +41,21 @@ export function tokenizeIpa(text) {
 * the engine does not know, symbols it knows but has no sound for, and letters whose mark it
 * cannot say (shown with the letter). Stress, length, spaces and the marks it reads are not listed.
 */
-export function skippedIpa(text) {
+function skippedIpa(text) {
 	return call("skippedIpa", { text });
 }
 /**
 * English text → phonemes: CMUdict once loaded (fetched and gunzipped here, parsed by the
 * engine), letter-to-sound rules until then. One dictionary per page (the engine keeps it).
 */
-export class EnglishG2P {
+var EnglishG2P = class {
 	loading = null;
 	isLoaded = false;
 	get loaded() {
 		return this.isLoaded;
 	}
 	/** Load the gzipped dictionary ("word\tPHONES" lines). */
-	load(url = "/data/cmudict.txt.gz") {
+	load(url = `/karaoke/chimera/data/cmudict.txt.gz`) {
 		if (this.isLoaded) return Promise.resolve();
 		if (this.loading) return this.loading;
 		this.loading = fetchGzText(url).then((text) => this.setDictionaryText(text), (e) => {
@@ -79,7 +79,7 @@ export class EnglishG2P {
 			reduce
 		});
 	}
-}
+};
 /** Fetch a gzipped text file (servers differ: some send Content-Encoding: gzip, already inflated). */
 async function fetchGzText(url) {
 	const res = await fetch(url);
@@ -92,15 +92,15 @@ async function fetchGzText(url) {
 	return new TextDecoder().decode(bytes);
 }
 /** Han characters, which the Mandarin front end reads once its lexicon is loaded. */
-export const hasHan = (text) => /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u.test(text);
+var hasHan = (text) => /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u.test(text);
 /** The Mandarin front end's lexicon (character and phrase readings), fetched once when needed. */
-export class MandarinLexicon {
+var MandarinLexicon = class {
 	loading = null;
 	isLoaded = false;
 	get loaded() {
 		return this.isLoaded;
 	}
-	load(url = "/data/mandarin.txt.gz") {
+	load(url = `/karaoke/chimera/data/mandarin.txt.gz`) {
 		if (this.isLoaded) return Promise.resolve();
 		if (this.loading) return this.loading;
 		this.loading = fetchGzText(url).then((text) => {
@@ -112,13 +112,13 @@ export class MandarinLexicon {
 		});
 		return this.loading;
 	}
-}
+};
 /**
 * Lyrics → sung syllables through the built-in front ends: pinyin, the Latin-script language
 * (`lang`: English through the page's dictionary, see EnglishG2P, or Turkish), Korean, Russian,
 * and Mandarin once its lexicon is loaded.
 */
-export function lyricsToSyllables(text, lang = "en") {
+function lyricsToSyllables(text, lang = "en") {
 	return call("lyricsToSyllables", {
 		text,
 		lang
@@ -128,27 +128,27 @@ export function lyricsToSyllables(text, lang = "en") {
 * Turkish text → phrases of segments. Its spelling rules are the G2P, so there is no dictionary to
 * load (crates/chimera/src/phonetics/turkish.rs).
 */
-export function turkishPhrases(text) {
+function turkishPhrases(text) {
 	return call("trPhrases", { text });
 }
 /**
 * Finnish text → phrases of segments. Its spelling rules are the G2P, so there is no dictionary to
 * load (crates/chimera/src/phonetics/finnish.rs).
 */
-export function finnishPhrases(text) {
+function finnishPhrases(text) {
 	return call("fiPhrases", { text });
 }
-export function planUtterance(segments, options) {
+function planUtterance(segments, options) {
 	return call("planUtterance", {
 		segments,
 		options
 	});
 }
 /** How many planned segments each segment becomes (a diphthong is planned as its two vowels). */
-export function plannedCounts(ipa) {
+function plannedCounts(ipa) {
 	return call("plannedCounts", { ipa });
 }
-export function planPhrases(phrases, options) {
+function planPhrases(phrases, options) {
 	return call("planPhrases", {
 		phrases: phrases.map((p) => ({
 			segments: p.segments,
@@ -158,26 +158,26 @@ export function planPhrases(phrases, options) {
 		options
 	});
 }
-export function planSong(notes, options) {
+function planSong(notes, options) {
 	return call("planSong", {
 		notes,
 		options
 	});
 }
-export function planNoteOn(syl, midi, options) {
+function planNoteOn(syl, midi, options) {
 	return call("planNoteOn", {
 		syl,
 		midi,
 		options
 	});
 }
-export function planMelisma(midi, options) {
+function planMelisma(midi, options) {
 	return call("planMelisma", {
 		midi,
 		options
 	});
 }
-export function planNoteOff(syl, midi, body) {
+function planNoteOff(syl, midi, body) {
 	return call("planNoteOff", {
 		syl,
 		midi,
@@ -185,26 +185,24 @@ export function planNoteOff(syl, midi, body) {
 	});
 }
 /** Smooth activation 0..1..0 with cosine ramps (for drawing the score; the engine's own blend uses its Rust twin). */
-export function activation(g, t) {
+function activation(g, t) {
 	if (t <= g.t0 - g.rampIn || t >= g.t1 + g.rampOut) return 0;
 	if (t < g.t0) return .5 - .5 * Math.cos(Math.PI * (t - (g.t0 - g.rampIn)) / Math.max(1e-6, g.rampIn));
 	if (t > g.t1) return .5 + .5 * Math.cos(Math.PI * (t - g.t1) / Math.max(1e-6, g.rampOut));
 	return 1;
 }
-// ------------------------------------------------------------------ beatbox
-export function parseBeat(text) {
+function parseBeat(text) {
 	return call("parseBeat", { text });
 }
-export function formatBeat(steps) {
+function formatBeat(steps) {
 	return call("formatBeat", { steps });
 }
 /** A beatboxer's ready posture for this body. */
-export function beatReady(body) {
+function beatReady(body) {
 	return call("beatReady", { body });
 }
-// ------------------------------------------------------------------ anatomy
 /** Resting tongue-tip position (template coordinates) for a jaw and tongue body. */
-export function restTip(jaw, tbX, tbY) {
+function restTip(jaw, tbX, tbY) {
 	return call("restTip", {
 		jaw,
 		tbX,
@@ -212,7 +210,7 @@ export function restTip(jaw, tbX, tbY) {
 	});
 }
 /** Template ↔ body coordinates of one body (mirrors HumanVocalTract::p / un_p, for drawing and dragging). */
-export class TractMap {
+var TractMap = class {
 	scale;
 	ph;
 	constructor(body) {
@@ -238,42 +236,42 @@ export class TractMap {
 			y: yy
 		};
 	}
-}
-export function airwayModel(body, sampleRate) {
+};
+function airwayModel(body, sampleRate) {
 	return call("model", {
 		body,
 		sampleRate
 	});
 }
 /** Free a model (its id is invalid afterwards). */
-export function dropAirwayModel(m) {
+function dropAirwayModel(m) {
 	call("dropModel", { model: m.model });
 }
-export function airwayFrame(m, artic) {
+function airwayFrame(m, artic) {
 	return call("frame", {
 		model: m.model,
 		artic
 	});
 }
 /** The tract's area function (what the worklet's airway would be given) for an articulation. */
-export function airwayAreas(m, artic) {
+function airwayAreas(m, artic) {
 	return call("apply", {
 		model: m.model,
 		artic
 	});
 }
 /** Transfer function (dB at 360 log-spaced frequencies 60 Hz–8 kHz) and formants. */
-export function airwayTransfer(m, artic) {
+function airwayTransfer(m, artic) {
 	return call("transfer", {
 		model: m.model,
 		artic
 	});
 }
-// ------------------------------------------------------------------ creatures
 /** A creature's telemetry right after construction at these settings (drawn before audio starts). */
-export function creaturePreview(id, params) {
+function creaturePreview(id, params) {
 	return call("creaturePreview", {
 		id,
 		params: params ?? {}
 	});
 }
+export { ARTIC_KEYS, ARTIC_SPECS, BASS_NOTE, BEAT_PRESETS, BEAT_SOUNDS, BODY_CHILD, BODY_FEMALE, BODY_MALE, CREATURES, DEFAULT_SOURCE, DEMO_SONGS, EXHALE_LABEL, EnglishG2P, MandarinLexicon, NEUTRAL, TractMap, VOWELS, VOWEL_TARGETS, activation, airwayAreas, airwayFrame, airwayModel, airwayTransfer, beatReady, creatureById, creaturePreview, dropAirwayModel, finnishPhrases, formatBeat, hasHan, lyricsToSyllables, parseBeat, planMelisma, planNoteOff, planNoteOn, planPhrases, planSong, planUtterance, plannedCounts, restTip, skippedIpa, tokenizeIpa, turkishPhrases };

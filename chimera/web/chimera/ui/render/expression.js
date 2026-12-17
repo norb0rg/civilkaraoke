@@ -1,14 +1,15 @@
+// src/ui/render/expression.ts
 /** dyn/cm² in one cmH₂O (the engine's pressures are in dyn/cm²) */
-const CM_H2O = 980.665;
-const smooth = (a, b, x) => {
+var CM_H2O = 980.665;
+var smooth = (a, b, x) => {
 	const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 	return t * t * (3 - 2 * t);
 };
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+var clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 /** one step of x towards target with time constant tau (s) */
-const follow = (x, target, tau, dt) => x + (target - x) * (1 - Math.exp(-dt / tau));
+var follow = (x, target, tau, dt) => x + (target - x) * (1 - Math.exp(-dt / tau));
 /** A damped spring: it overshoots a little, which is what makes cheeks and heads jiggle. */
-class Spring {
+var Spring = class {
 	hz;
 	damping;
 	x = 0;
@@ -19,7 +20,6 @@ class Spring {
 	}
 	step(target, dt) {
 		const w = 2 * Math.PI * this.hz;
-		// a few substeps keep it stable at a low frame rate
 		const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
 		for (let i = 0; i < n; i++) {
 			this.v += (w * w * (target - this.x) - 2 * this.damping * w * this.v) * h;
@@ -27,18 +27,18 @@ class Spring {
 		}
 		return this.x;
 	}
-}
+};
 /**
 * The air pressure (cmH₂O) in the mouth just behind the lips: a node about a centimetre in from
 * the lips' end of the oral tube. Lips shut with the soft palate up (p, b) hold it near the lungs'
 * pressure; m lets it out through the nose, and t, k and vowels leave it near nothing.
 */
-export function mouthPressure(tele) {
+function mouthPressure(tele) {
 	const p = tele.t.pressureRms;
 	const i = tele.nPh + tele.nOr - 3;
 	return i >= tele.nPh && i < p.length ? p[i] / CM_H2O : 0;
 }
-export class Expression {
+var Expression = class {
 	/** cheeks: 0 at rest, 1 fully puffed (a spring: it overshoots a little either way on release) */
 	puff = 0;
 	/** brows: +1 raised high, −1 lowered and knit */
@@ -73,17 +73,13 @@ export class Expression {
 		this.clock += dt;
 		const t = tele?.t;
 		const voiced = !!t && t.voicing > .45 && t.gate > .3 && t.f0 > 30 && t.outRms > .004;
-		// ---- cheeks
 		const puffTo = tele ? smooth(1.5, 7, mouthPressure(tele)) : 0;
 		this.puff = clamp(this.cheeks.step(puffTo, dt), -.35, 1.25);
-		// ---- pitch: brows follow the pitch above or below where it has been lately
 		let dev = 0, wobble = 0;
 		if (voiced) {
 			const l = Math.log2(t.f0);
-			// the first note, or a new body an octave away, starts from where it is
 			if (!Number.isFinite(this.ref) || Math.abs(12 * (l - this.ref)) > 14) this.ref = this.fast = l;
 			this.ref = follow(this.ref, l, 5, dt);
-			// a new note (a step well past any vibrato) starts the held time again
 			if (Math.abs(12 * (l - this.fast)) > 2.5) {
 				this.fast = l;
 				this.held = 0;
@@ -96,8 +92,6 @@ export class Expression {
 		const browTo = (voiced ? clamp(dev / 6, -.7, 1) : 0) + .3 * this.content;
 		this.brow = follow(this.brow, browTo, voiced ? .12 : .45, dt);
 		this.lookUp = .32 * Math.max(0, this.brow);
-		// ---- eyes: a long high note closes them (not a long note at the voice's usual pitch: Play's
-		// held breath is one); blinks in between
 		const holdTo = voiced ? .92 * smooth(.9, 1.9, this.held) * smooth(.15, .55, this.brow) : 0;
 		this.hold = follow(this.hold, holdTo, holdTo > this.hold ? .35 : .08, dt);
 		if (this.clock >= this.nextBlink && this.hold < .2) {
@@ -108,9 +102,6 @@ export class Expression {
 		const b = (this.clock - this.blinkAt) / .17;
 		const blink = this.blinkAt >= 0 && b < 1 ? Math.sin(Math.PI * b) ** .7 : 0;
 		this.lid = Math.max(blink, this.hold, .95 * this.content);
-		// ---- the 3D head: chin up for high notes, a nod on the beat, a sway on a long note, the vibrato's wobble
-		// a nod for each beat (four steps) the sequencer passed since the last frame, the bar's first the
-		// hardest; a slow frame that skips the beat's own step still nods, once
 		const step = tele?.beatStep ?? -1;
 		if (step >= 0 && this.lastStep >= 0 && step !== this.lastStep) {
 			const wrapped = step < this.lastStep;
@@ -121,4 +112,5 @@ export class Expression {
 		const sway = smooth(.6, 2, this.held) * .07 * Math.sin(this.clock * 1.7);
 		this.tilt = this.tiltSpring.step(sway + .05 * clamp(wobble, -1.5, 1.5), dt);
 	}
-}
+};
+export { Expression, mouthPressure };

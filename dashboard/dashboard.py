@@ -37,6 +37,7 @@ PORT = 8080
 VIS = "/home/norb0rg/vision/vis"
 PRESETS = Path("/home/norb0rg/vision/fx/presets")
 PAGE = Path(__file__).with_name("index.html")
+VISUALS = Path(__file__).parent.parent / "visuals"     # the Spice99 overlays, shown on the Experiments tab
 
 # task -> (label, group, what it can take)
 TASKS = {
@@ -71,6 +72,8 @@ last_preview = []   # [task, settings] of the preview last asked for here
 lock = threading.Lock()
 
 
+SING_SETS = Path(__file__).parent / "singer-sets.json"     # the Chimera box's saved sets ("My default"), made with its Save button
+
 def vis(*args):
     """Run vis, return its output."""
     proc = subprocess.run([VIS, *args], capture_output=True, text=True, timeout=120)
@@ -99,7 +102,7 @@ def status():
     look = re.search(r"^VHS look (\S+) on (\S+)", out, re.M)
     karaoke = re.search(r"^karaoke on (\S+)", out, re.M)
     singer = re.search(r"^singer on (\S+)", out, re.M)
-    source = re.search(r"^source (youtube|video) (.+) -> ", out, re.M)
+    source = re.search(r"^source (youtube|video|black) ?(.*?) -> ", out, re.M)
     preview = re.search(r"^preview of (\S+) -> \S+/(\S+)", out, re.M)
     area = re.search(r"^mosh-person area: (\w+)", out, re.M)
     return {"running": running, "area": area.group(1) if area else None, "preview": {"task": preview.group(1), "stream": preview.group(2)} if preview else None,
@@ -357,6 +360,17 @@ class Handler(BaseHTTPRequestHandler):
             karaoke.handle_get(self)
         elif self.path == "/":
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif re.match(r"/experiments/?(\?|$)", self.path):   # Claude's tab: whatever is being shown at the moment
+            self._send(200, (PAGE.parent / "experiments.html").read_bytes(), "text/html; charset=utf-8")
+        elif m := re.fullmatch(r"/experiments/files/(loops|stills)/([\w-]+\.(webm|png|jpg))", self.path):
+            file = VISUALS / m[1] / m[2]
+            if not file.is_file():
+                return self._send(404, {"error": "not found"})
+            kind = {"webm": "video/webm", "png": "image/png", "jpg": "image/jpeg"}[m[3]]
+            if karaoke:
+                karaoke.send_track(self, file, kind)      # in parts when the browser asks: the loops are up to 60 MB
+            else:
+                self._send(200, file.read_bytes(), kind)
         elif re.match(r"/stage(\?|$)", self.path):   # the projector's picture with a Source video, for the preview
             self._send(200, (PAGE.parent / "stage.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
@@ -370,6 +384,7 @@ class Handler(BaseHTTPRequestHandler):
                 "sets": params.SETS,
                 "karaoke": [params.for_page(q) for q in params.KARAOKE_PARAMS],
                 "singer": [params.for_page(q) for q in params.SINGER_PARAMS],
+                "singerSets": json.loads(SING_SETS.read_text()) if SING_SETS.exists() else {},
                 "videos": [v for v in params.video_choices()["VIDEO"] if v != "newest"],
                 "youtube": params.YOUTUBE,
                 "info": params.OPTION_INFO,
@@ -491,6 +506,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "unknown layout"})
             log(vis("layout", req["layout"]))
             return self._send(200, {"ok": True, "applied": True})
+        elif self.path == "/api/singer-set":      # the Chimera box: keep its settings as a set ("Save as My default")
+            keys, values = {q["key"]: q for q in params.SINGER_PARAMS}, {}
+            try:
+                for k, v in (req.get("values") or {}).items():
+                    if k in keys and v not in ("", None):
+                        values[k] = params.check(keys[k], str(v))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            sets = json.loads(SING_SETS.read_text()) if SING_SETS.exists() else {}
+            sets["My default"] = values
+            SING_SETS.write_text(json.dumps(sets, indent=1) + "\n")
+            return self._send(200, {"ok": True, "sets": sets})
         elif self.path == "/api/source-control":   # the Source box: pause, play or restart the saved video
             word = req.get("do")
             if word not in ("pause", "play", "restart"):
@@ -509,12 +536,12 @@ class Handler(BaseHTTPRequestHandler):
                 what = req.get("video")
                 if what not in params.video_choices()["VIDEO"] or what == "newest":
                     return self._send(400, {"error": "unknown video"})
-            elif kind != "camera":
+            elif kind not in ("camera", "black"):
                 return self._send(400, {"error": "bad source"})
             output = "pc" if req.get("output") == "pc" else "pi"
             delay = min(max(int(req.get("delay") or 300), 0), 1500)
-            words = ["off"] if kind == "camera" else [kind, what, f"sound={sound}", f"output={output}", f"delay={delay}"]
-            name = "Back to the camera" if kind == "camera" else "Starting the YouTube stream" if kind == "youtube" else "Starting the video"
+            words = ["off"] if kind == "camera" else ["black"] if kind == "black" else [kind, what, f"sound={sound}", f"output={output}", f"delay={delay}"]
+            name = "Back to the camera" if kind == "camera" else "Black screen" if kind == "black" else "Starting the YouTube stream" if kind == "youtube" else "Starting the video"
             ok = run_action(name, lambda: (log("> source " + " ".join(words)), log(vis("source", *words))))
         elif self.path == "/api/singer":   # the Singer box: on, off, or other settings while it sings
             try:

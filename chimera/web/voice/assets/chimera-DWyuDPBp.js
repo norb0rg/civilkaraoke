@@ -1,0 +1,1 @@
+var e=`/karaoke/voice/assets/chimera-DUL7xKbA.wasm`;export{e as default};

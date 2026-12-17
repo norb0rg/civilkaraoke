@@ -1,10 +1,11 @@
+// src/ui/colors.ts
 /**
 * The vector-display palette (sampled from the NORAD screens in WarGames; see docs/mockups).
 * Blue is the body and structure, amber is sound, and green/red/pink/white are the four control
 * slots: each screen maps its own four controls onto them and draws what they move in the same
 * colour. CSS mirrors these as custom properties in styles.css.
 */
-export const V = {
+var V = {
 	blue: "#4fb6f2",
 	blueMid: "#3487c4",
 	blueDim: "#1f5f8c",
@@ -16,7 +17,7 @@ export const V = {
 	amber: "#ffb340"
 };
 /** the four control slots, in order */
-export const SLOTS = [
+var SLOTS = [
 	V.green,
 	V.red,
 	V.pink,
@@ -27,14 +28,14 @@ export const SLOTS = [
 * in styles.css). Line colours (blueDim, blueMid, frame) are never used for text: label() maps them
 * to TEXT.label.
 */
-export const TEXT = {
+var TEXT = {
 	primary: "#effbff",
 	secondary: "#e2f5fc",
 	label: "#a9dcf8",
 	quiet: "#7cbfe6"
 };
 /** mix two #rrggbb colours */
-export function mix(hex, to, u) {
+function mix(hex, to, u) {
 	const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
 	const ch = (s) => Math.round((a >> s & 255) * (1 - u) + (b >> s & 255) * u);
 	return "#" + [
@@ -44,8 +45,8 @@ export function mix(hex, to, u) {
 	].map((s) => ch(s).toString(16).padStart(2, "0")).join("");
 }
 /** the whitish core of a bright beam in this colour */
-export const core = (hex) => mix(hex, "#ffffff", .55);
-const HEAT = [
+var core = (hex) => mix(hex, "#ffffff", .55);
+var HEAT = [
 	[0, "#3a2408"],
 	[.35, "#c9822a"],
 	[.6, "#ffb340"],
@@ -53,7 +54,7 @@ const HEAT = [
 	[1, "#fff8ec"]
 ];
 /** sound level 0..1 → dim amber → amber → pale yellow → white */
-export function heat(level) {
+function heat(level) {
 	const v = Math.max(0, Math.min(1, level));
 	for (let i = 1; i < HEAT.length; i++) if (v <= HEAT[i][0]) return mix(HEAT[i - 1][1], HEAT[i][1], (v - HEAT[i - 1][0]) / (HEAT[i][0] - HEAT[i - 1][0]));
 	return HEAT[HEAT.length - 1][1];
@@ -62,7 +63,7 @@ export function heat(level) {
 * Older tokens, remapped onto the vector palette so screens not yet redrawn in the new style
 * still sit on black in blue and amber.
 */
-export const C = {
+var C = {
 	black: "#000000",
 	console: "#000000",
 	inset: "#000000",
@@ -71,7 +72,6 @@ export const C = {
 	textDim: V.blueMid,
 	caliper: V.amber,
 	caliperDim: "rgba(255, 179, 64, 0.45)",
-	// MRI-like tissue intensities (T1-ish)
 	fat: "#bdbdbd",
 	skin: "#a8a8a8",
 	muscle: "#5d5d5d",
@@ -84,7 +84,7 @@ export const C = {
 	tooth: "#101010"
 };
 /** fMRI-style "hot" scale for acoustic energy: black → red → orange → yellow → white. */
-const HOT = [
+var HOT = [
 	[
 		0,
 		0,
@@ -116,7 +116,7 @@ const HOT = [
 		230
 	]
 ];
-export function hot(t) {
+function hot(t) {
 	if (!(t > 0)) return [
 		0,
 		0,
@@ -127,16 +127,14 @@ export function hot(t) {
 		248,
 		230
 	];
-	for (let i = 1; i < HOT.length; i++) {
-		if (t <= HOT[i][0]) {
-			const a = HOT[i - 1], b = HOT[i];
-			const u = (t - a[0]) / (b[0] - a[0]);
-			return [
-				a[1] + (b[1] - a[1]) * u,
-				a[2] + (b[2] - a[2]) * u,
-				a[3] + (b[3] - a[3]) * u
-			];
-		}
+	for (let i = 1; i < HOT.length; i++) if (t <= HOT[i][0]) {
+		const a = HOT[i - 1], b = HOT[i];
+		const u = (t - a[0]) / (b[0] - a[0]);
+		return [
+			a[1] + (b[1] - a[1]) * u,
+			a[2] + (b[2] - a[2]) * u,
+			a[3] + (b[3] - a[3]) * u
+		];
 	}
 	return [
 		255,
@@ -144,13 +142,14 @@ export function hot(t) {
 		230
 	];
 }
-export const hotCss = (t, alpha = 1) => {
+var hotCss = (t, alpha = 1) => {
 	const [r, g, b] = hot(t);
 	return `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha})`;
 };
 /** Map acoustic pressure RMS (dyn/cm²) to 0..1 on a log scale. */
-export const pressureLevel = (rms) => {
+var pressureLevel = (rms) => {
 	if (!(rms > 0)) return 0;
 	const lo = Math.log10(40), hi = Math.log10(4e3);
 	return Math.max(0, Math.min(1, (Math.log10(rms) - lo) / (hi - lo)));
 };
+export { C, SLOTS, TEXT, V, core, heat, hot, hotCss, mix, pressureLevel };

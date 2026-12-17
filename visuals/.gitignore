@@ -1,0 +1,3 @@
+# rendered videos are large and can be made again with render.py
+loops/*.webm
+__pycache__/

@@ -1,10 +1,11 @@
 import { V, heat, pressureLevel } from "../colors.js";
 import { beam, beamPts, chaikin, dot, handle, label, ring, seg } from "./vector.js";
-import { buildProfile, Gaze, jawFn, VIEW } from "./profile.js";
+import { Gaze, VIEW, buildProfile, jawFn } from "./profile.js";
 import { drawReadouts } from "./readouts.js";
 import { Expression } from "./expression.js";
+// src/ui/render/anatomy.ts
 /** where the articulators' handles sit (body cm) */
-export function faceHandles(model, f, a) {
+function faceHandles(model, f, a) {
 	const t = model.tract;
 	const J = jawFn(model, a);
 	const lips = {
@@ -47,7 +48,7 @@ export function faceHandles(model, f, a) {
 		}
 	];
 }
-const ECHO_AGES = [
+var ECHO_AGES = [
 	.09,
 	.06,
 	.03
@@ -58,13 +59,13 @@ const ECHO_AGES = [
 * and reaches back to -8.7 cm; each bound has a little air. (VIEW, profile.ts's tighter crop
 * around the airway, is the duet page's.)
 */
-const HEAD = {
+var HEAD = {
 	x0: -9.4,
 	x1: VIEW.x1,
 	y0: VIEW.y0,
 	y1: 23.5
 };
-const smoothstep = (a, b, x) => {
+var smoothstep = (a, b, x) => {
 	const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 	return t * t * (3 - 2 * t);
 };
@@ -73,7 +74,7 @@ const smoothstep = (a, b, x) => {
 * notes; the lids, two arcs over the front of the eyeball, meet when the eye blinks or closes on a
 * long note, and open wide on a high one.
 */
-export function eyeFeatures(c, k, e) {
+function eyeFeatures(c, k, e) {
 	const rx = 1.22 * k, ry = 1.08 * k;
 	const arc = (a0, a1) => {
 		const o = [];
@@ -88,7 +89,6 @@ export function eyeFeatures(c, k, e) {
 	};
 	const deg = Math.PI / 180;
 	const wide = Math.max(0, e.brow);
-	// the upper lid comes down to meet the lower
 	const upEnd = 30 * deg + 14 * deg * wide, lo = -32 * deg;
 	const up = upEnd + (lo - upEnd) * e.lid;
 	const brow = [];
@@ -124,7 +124,7 @@ export function eyeFeatures(c, k, e) {
 * air held in the mouth pushes the skin round the lips out). The lips' meeting edge, where their
 * handle sits, stays put. Returns the map for body points, or null at rest.
 */
-export function puffProfile(f, k, puff) {
+function puffProfile(f, k, puff) {
 	if (Math.abs(puff) < .01) return null;
 	const L = {
 		x: (f.upperLip[6].x + f.lowerLip[6].x) / 2,
@@ -141,7 +141,7 @@ export function puffProfile(f, k, puff) {
 		} : p;
 	};
 }
-export class AnatomyRenderer {
+var AnatomyRenderer = class {
 	particles = [];
 	scale = 20;
 	ox = 0;
@@ -172,14 +172,10 @@ export class AnatomyRenderer {
 	resize(w, h) {
 		this.w = w;
 		this.h = h;
-		// the readouts need room beside the head; a narrow screen (a phone) moves them above and below it.
-		// A tall desktop screen keeps them beside it: the head is then fitted to the width and centred,
-		// leaving room above and below, where the compact rows ran over the skull.
 		this.compact = w < 560;
 		const padX = 12, padT = this.compact ? 62 : 10, padB = this.compact ? 92 : 8;
-		this.scale = Math.max(1, Math.min((w - 2 * padX) / (HEAD.x1 - HEAD.x0), (h - padT - padB) / (HEAD.y1 - HEAD.y0)));
-		// left-aligned when there is room to spare, so the readouts get the space in front of the face
-		const spare = w - 2 * padX - (HEAD.x1 - HEAD.x0) * this.scale;
+		this.scale = Math.max(1, Math.min((w - 24) / (HEAD.x1 - HEAD.x0), (h - padT - padB) / (HEAD.y1 - HEAD.y0)));
+		const spare = w - 24 - (HEAD.x1 - HEAD.x0) * this.scale;
 		this.ox = padX + (this.compact ? spare / 2 : Math.min(spare / 2, Math.max(0, spare - 220))) - HEAD.x0 * this.scale;
 		this.oy = padT + Math.max(0, (h - padT - padB - (HEAD.y1 - HEAD.y0) * this.scale) / 2) + HEAD.y1 * this.scale;
 		for (const p of this.particles) p.px = NaN;
@@ -207,7 +203,6 @@ export class AnatomyRenderer {
 	handles(model, f, a) {
 		return faceHandles(model, f, a);
 	}
-	// ------------------------------------------------------------------ geometry
 	geometry(model, f, a) {
 		if (this.geo && this.geo.f === f && this.geo.model === model) return this.geo;
 		return this.geo = buildProfile(model, f, a);
@@ -240,13 +235,11 @@ export class AnatomyRenderer {
 		}
 		return o;
 	}
-	// ------------------------------------------------------------------ main draw
 	draw(ctx, model, f, a, tele, view, opts) {
 		this.clock += opts.dt;
 		const G = this.geometry(model, f, a);
 		const pts = (v) => v.map((p) => this.P(p));
 		const line = (v, color, w, o = {}) => beamPts(ctx, pts(v), color, w, o);
-		// deep structures, dim blue
 		line(G.inset, V.blueDim, .9, { alpha: .9 });
 		line(G.skull, V.blueDim, .9, { close: true });
 		line(G.brain, V.blueMid, 1.1, { close: true });
@@ -268,11 +261,9 @@ export class AnatomyRenderer {
 		line(G.thyroid, V.blueDim, 1);
 		for (const tr of G.trachea) line(tr, V.blueMid, 1);
 		for (const r of G.rings) line(r, V.blueDim, .9);
-		// the airway's cross-section lines: lit by sound pressure, else a dim measurement grid
 		if (view.pressure && tele) this.drawPressure(ctx, model, f, tele);
 		else if (view.grid) for (const gs of f.grid) seg(ctx, this.X(gs.inner), this.Y(gs.inner), this.X(gs.outer), this.Y(gs.outer), V.blueDim, .9, { alpha: .7 });
 		if (view.particles && tele) this.drawParticles(ctx, model, f, tele, opts.dt);
-		// afterglow: where the tongue, jaw and lips were a moment ago
 		if (tele && this.clock - this.lastEcho >= .028) {
 			this.lastEcho = this.clock;
 			this.echoes.push({
@@ -284,19 +275,16 @@ export class AnatomyRenderer {
 			});
 			while (this.echoes.length && this.clock - this.echoes[0].t > .12) this.echoes.shift();
 		}
-		if (tele) {
-			ECHO_AGES.forEach((age, i) => {
-				const e = this.nearestEcho(this.clock - age);
-				if (!e) return;
-				const o = .1 + .07 * i;
-				line(e.tongue, V.green, 1, { alpha: o });
-				line(e.jaw, V.red, 1, { alpha: o * .9 });
-				const lip = (q) => beamPts(ctx, q.map(([x, y]) => [this.ox + x * this.scale, this.oy - y * this.scale]), V.pink, 1, { alpha: o * .9 });
-				lip(e.upperLip);
-				lip(e.lowerLip);
-			});
-		}
-		// skin, airway walls, teeth, folds
+		if (tele) ECHO_AGES.forEach((age, i) => {
+			const e = this.nearestEcho(this.clock - age);
+			if (!e) return;
+			const o = .1 + .07 * i;
+			line(e.tongue, V.green, 1, { alpha: o });
+			line(e.jaw, V.red, 1, { alpha: o * .9 });
+			const lip = (q) => beamPts(ctx, q.map(([x, y]) => [this.ox + x * this.scale, this.oy - y * this.scale]), V.pink, 1, { alpha: o * .9 });
+			lip(e.upperLip);
+			lip(e.lowerLip);
+		});
 		line(puffed(G.skinLower), V.blue, 1.7, { hot: true });
 		line(puffed(G.skinUpper), V.blue, 1.7, { hot: true });
 		line(G.outerWall, V.blue, 1.4, { hot: true });
@@ -306,7 +294,6 @@ export class AnatomyRenderer {
 		line(f.upperTeeth, V.blueMid, 1.1, { close: true });
 		line(G.lowerTeeth, V.blueMid, 1.1);
 		for (const fo of G.folds) line(fo, V.blue, 1);
-		// the four handled articulators in their slot colours
 		const tongueOutline = pts(f.tongue);
 		ctx.save();
 		const clip = new Path2D();
@@ -315,7 +302,6 @@ export class AnatomyRenderer {
 		ctx.clip(clip);
 		for (const fb of G.fibres) line(fb, V.green, .8, { alpha: .32 });
 		ctx.restore();
-		// left open: its closing chord runs along the floor of the mouth
 		beamPts(ctx, tongueOutline, V.green, 1.6, { hot: true });
 		line(G.jawLower, V.red, 1.5, { hot: true });
 		line(G.jawUpper, V.red, 1, { alpha: .45 });
@@ -349,9 +335,8 @@ export class AnatomyRenderer {
 				x: (g[0].inner.x + g[0].outer.x) / 2,
 				y: (g[0].inner.y + g[0].outer.y) / 2
 			};
-			const half = .35;
 			return {
-				x: base.x + (mid.x - base.x) * t + u * half * .5,
+				x: base.x + (mid.x - base.x) * t + u * .35 * .5,
 				y: base.y + (mid.y - base.y) * t
 			};
 		}
@@ -406,9 +391,7 @@ export class AnatomyRenderer {
 			new Path2D()
 		];
 		for (const p of this.particles) {
-			const U = this.nodeValueAtS(t.flow, nodeS, p.s);
-			const A = Math.max(.05, this.nodeValueAtS(areas, nodeS, p.s));
-			const u = U / A;
+			const u = this.nodeValueAtS(t.flow, nodeS, p.s) / Math.max(.05, this.nodeValueAtS(areas, nodeS, p.s));
 			const vis = Math.sign(u) * 2.2 * Math.log1p(Math.abs(u) / 30);
 			p.s += vis * dt;
 			p.life -= dt * .25;
@@ -425,7 +408,6 @@ export class AnatomyRenderer {
 			if (!pos) continue;
 			const x = this.X(pos), y = this.Y(pos);
 			if (Number.isFinite(p.px)) {
-				// three brightness bands, one stroke each
 				const band = Math.min(2, Math.floor(Math.min(1, Math.abs(vis) / 6) * Math.min(1, p.life) * 3));
 				path[band].moveTo(p.px, p.py);
 				path[band].lineTo(x, y);
@@ -442,8 +424,8 @@ export class AnatomyRenderer {
 		if (s < 0) return;
 		const intensity = Math.min(1, Math.log10(t.noiseLevel) / 3.2);
 		if (intensity <= .05) return;
-		let seed = this.sparkSeed = this.sparkSeed * 16807 % 0x7fffffff;
-		const rnd = () => (seed = seed * 16807 % 0x7fffffff) / 0x7fffffff;
+		let seed = this.sparkSeed = this.sparkSeed * 16807 % 2147483647;
+		const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 		for (let i = 0; i < 30; i++) {
 			const pos = this.gridPoint(f, s + .2 + rnd() * 1.2, rnd() * 2 - 1);
 			if (!pos) continue;
@@ -462,10 +444,8 @@ export class AnatomyRenderer {
 		seg(ctx, x0, y0, x1, y1, V.white, 1.4, { hot: true });
 		const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
 		for (const [x, y] of [[x0, y0], [x1, y1]]) seg(ctx, x - nx / nl * 4, y - ny / nl * 4, x + nx / nl * 4, y + ny / nl * 4, V.white, 1.2);
-		// at the lips, in front of them is where Sing and Speak write the words: the label goes behind
 		const end = f.grid[f.grid.length - 1];
-		const lipsX = Math.max(this.P(end.inner)[0], this.P(end.outer)[0]);
-		const atLips = lipsX - Math.max(x0, x1) < 1.5 * this.pxPerCm;
+		const atLips = Math.max(this.P(end.inner)[0], this.P(end.outer)[0]) - Math.max(x0, x1) < 1.5 * this.pxPerCm;
 		const lx = atLips ? Math.min(x0, x1) - 10 : Math.max(x0, x1) + 10, ly = Math.min(y0, y1) - 4;
 		label(ctx, ma <= 5e-4 ? "CLOSED" : `${ma.toFixed(2)} CM²`, lx, ly, {
 			size: 11,
@@ -506,7 +486,6 @@ export class AnatomyRenderer {
 		}
 	}
 	drawReadouts(ctx, formants, info, slots) {
-		// the slots sit in the empty space under the chin and in front of the neck
 		drawReadouts(ctx, {
 			w: this.w,
 			h: this.h,
@@ -521,4 +500,5 @@ export class AnatomyRenderer {
 			})
 		}, formants, info, slots);
 	}
-}
+};
+export { AnatomyRenderer, eyeFeatures, faceHandles, puffProfile };

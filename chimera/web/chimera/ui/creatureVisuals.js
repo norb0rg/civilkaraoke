@@ -1,4 +1,5 @@
-export const CREATURE_VISUALS = {
+// src/ui/creatureVisuals.ts
+var CREATURE_VISUALS = {
 	"songbird": {
 		view: {
 			x0: -4,
@@ -353,3 +354,4 @@ export const CREATURE_VISUALS = {
 		}]
 	}
 };
+export { CREATURE_VISUALS };

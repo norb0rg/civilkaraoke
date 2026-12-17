@@ -1,4 +1,5 @@
-export const arm = (a = {}) => ({
+// src/rig/pose.ts
+var arm = (a = {}) => ({
 	shrug: 0,
 	reach: 0,
 	raise: 0,
@@ -10,7 +11,7 @@ export const arm = (a = {}) => ({
 	deviate: 0,
 	...a
 });
-export const leg = (l = {}) => ({
+var leg = (l = {}) => ({
 	flex: 0,
 	abduct: 0,
 	rotate: 0,
@@ -20,7 +21,7 @@ export const leg = (l = {}) => ({
 	toes: 0,
 	...l
 });
-export function neutral() {
+function neutral() {
 	return {
 		body: {
 			tip: 0,
@@ -55,7 +56,7 @@ export function neutral() {
 * (AAOS / clinical goniometry tables), with a little more where a performer reaches further.
 * Sliders stop here; poses can go past them deliberately (the rig doesn't clamp).
 */
-export const RANGE = {
+var RANGE = {
 	arm: {
 		shrug: [-10, 40],
 		reach: [-25, 30],
@@ -96,7 +97,7 @@ export const RANGE = {
 	}
 };
 /** a pose from what differs from neutral; `both` sets the two arms or legs alike */
-export function pose(p = {}) {
+function pose(p = {}) {
 	const n = neutral();
 	Object.assign(n.body, p.body);
 	Object.assign(n.spine, p.spine);
@@ -108,7 +109,7 @@ export function pose(p = {}) {
 	return n;
 }
 /** Copyable TypeScript for a pose, with the neutral joints left out. */
-export function serializePose(p) {
+function serializePose(p) {
 	const n = neutral();
 	const changes = (part, base) => Object.fromEntries(Object.keys(base).filter((joint) => part[joint] !== base[joint]).map((joint) => [joint, part[joint]]));
 	const code = {};
@@ -125,17 +126,15 @@ export function serializePose(p) {
 		const right = JSON.stringify(R), left = JSON.stringify(L);
 		if (right === left) {
 			if (right !== "{}") code[both] = R;
-		} else {
-			code[name] = {
-				...right === "{}" ? {} : { R },
-				...left === "{}" ? {} : { L }
-			};
-		}
+		} else code[name] = {
+			...right === "{}" ? {} : { R },
+			...left === "{}" ? {} : { L }
+		};
 	}
 	return `pose(${JSON.stringify(code).replace(/"([a-zA-Z]+)":/g, "$1: ").replace(/,/g, ", ")})`;
 }
 /** poses that test the rig: each joint near its limits, and whole-body poses that combine them */
-export const PRESETS = {
+var PRESETS = {
 	neutral: neutral(),
 	"A pose": pose({ bothArms: { raise: 40 } }),
 	"T pose": pose({ bothArms: { raise: 90 } }),
@@ -369,3 +368,4 @@ export const PRESETS = {
 		}
 	})
 };
+export { PRESETS, RANGE, arm, leg, neutral, pose, serializePose };

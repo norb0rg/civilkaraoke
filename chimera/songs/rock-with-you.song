@@ -1,0 +1,69 @@
+# From "michael jackson rock with you (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# Key E major, the outro in the sheet's two-flat key. Words that the sheet hides under the next staff (bridge, outro), from the karaoke PDF.
+# Wordless notes are left as rests: the C# in bars 60-61 and the run in bars 90-91. Bar 104 adds up to 3.75 beats on the sheet: the last
+# note (E) is held a 16th longer.
+title: Rock With You
+artist: Michael Jackson
+bpm: 115
+time: 5/4
+bars: 106
+# the text that scrolls over a video
+sheet: ~/Music/michael jackson/michael jackson rock with you (karaoke).pdf
+# for testing; bar 1 in the recording is not set (track start)
+track: ~/Music/michael jackson/michael jackson rock with you (backtrack no vocals).mp3
+
+[Intro]
+{5/4} _/5 | {4/4} _/4 |
+_/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |
+
+[Verse]
+_/1 Girl,/2/C#4 _/.5 close/.5/C#4 | ~/.25/C#4 ~/.25/C#4 _/.25 your/.25/G#3 eyes/2/G#3 Let/.375/A3 ~/.125/G#3 _/.5 |
+_/.25 that/.5/E3 rhy-/.5/E3 thm/.5/G#3 get/.375/A3 in-/1.5/C#4 ~/.125/C#4 _/.25 | to/.25/G#3 ~/.25/E3 you/3/E3 ~/.25/E3 _/.25 |
+_/1 Don't/.5/C#4 _/.5 try/.75/C#4 _/.25 to/.5/C#4 fight/.25/G#3 ~/.25/A3 | ~/.5/A3 it/.25/G#3 _/1.25 There/.5/G#3 _/.5 ain't/.75/F#3 _/.25 |
+no-/.75/E3 thin'/.75/G#3 that/.75/A3 you/1.75/C#4 | can/.5/G#3 do/3/E3 _/.5 |
+_/1 Re-/.5/C#4 lax/1/C#4 _/.5 your/.5/D#4 mind/.5/A3 | ~/.5/A3 ~/3.375/G#3 _/.125 |
+_/1 Lay/.5/C#4 back/1.5/C#4 and/.5/D#4 groove/.5/A3 | ~/.5/A3 with/1/G#3 mine/1/A3 You/.5/C#4 got/.5/C#4 to/.5/A3 |
+feel/1/C#4 that/1/D#4 heat/1/E4 _/.5 And/.5/C#4 | we/.5/G#4 can/.5/G#4 ride/.75/F#4 the/.25/F#4 boo-/.5/E4 gie/1/D#4 ~/.25/D#4 _/.25 |
+Share/1/C#4 that/1/D#4 beat/1/E4 of/.5/F#4 love/.5/D#4 | ~/2/D#4
+
+[Chorus]
+_/.5 I/.5/G#3 wan-/.5/A3 na/.5/C#4 | rock/1/A4 with/.5/E4 you/1.5/C#4 _/1 | _/4 |
+Dance/1/G#4 you/1/E4 in-/1/C#4 to/.5/A3 day/.5/G#3 | ~/2/G#3 _/.5 I/.5/G#3 wan-/.5/A3 na/.5/C#4 | rock/1/A4 with/.5/E4 you/1.5/C#4 _/1 |
+_/2.5 We're/.5/A3 gon-/.5/C#4 na/.5/C#4 | rock/1/F#4 the/.5/E4 night/1/D#4 a-/.5/E4 way/1/E4 | ~/2/D#4 _/.5 Out/.5/D#4 on/.25/A3 _/.25 the/.5/C#4 | ~/.75/C#4
+
+[Verse]
+_/1 floor/.5/G#4 ~/1.25/E4 There/.5/C#4 | ain't/.5/A3 no-/1.5/G#3 _/.5 bo-/.75/G#3 dy/.75/F#3 | there/.75/E3 but/.75/G#3 us/.5/A3 ~/1.5/C#4 ~/.5/A3 | ~/2/E3 _/2 |
+_/.5 Girl,/2/E4 when/.75/E4 you/.75/F#4 | dance/2/G#4 _/.5 there's/1/E4 a/.5/D#4 | ma-/.75/E4 gic/.5/D#4 _/.75 That/.25/E4 _/.5 must/.75/A4 be/.25/E4 ~/.25/D#4 | love/1/E4 ~/.25/E4 ~/.25/D#4 ~/2/C#4 ~/.5/C#4 |
+_/1 Just/.5/E4 take/1.5/A4 it/.5/E4 slow/.5/D#4 | ~/3/C#4 _/1 |
+_/.5 'cause/.5/A3 we/.5/C#4 got/1.5/C#4 so/.5/C#4 far/.5/F#4 | ~/1/F#4 to/.5/E4 go/1.5/C#4 When/.5/C#4 you/.5/A3 |
+feel/1/C#4 that/1/D#4 heat/1/E4 _/.5 and/.5/C#4 | We're/.5/G#4 gon-/.25/G#4 na/.25/G#4 ride/.75/F#4 the/.25/F#4 boo-/.5/E4 gie/1/D#4 ~/.25/D#4 _/.25 |
+Share/1/C#4 that/1/D#4 beat/1/E4 of/.5/F#4 love/.5/D#4 | ~/2/D#4
+
+[Chorus]
+_/.5 I/.5/G#3 wan-/.5/A3 na/.5/C#4 | rock/1/A4 with/.5/E4 you/1.5/C#4 _/1 | _/4 |
+Dance/1/G#4 you/1/E4 in-/1/C#4 to/.5/A3 day/.5/G#3 | ~/2/G#3 _/.5 I/.5/G#3 wan-/.5/A3 na/.5/C#4 | rock/1/A4 with/.5/E4 you/1.5/C#4 _/1 |
+_/2.5 We're/.5/A3 gon-/.5/C#4 na/.5/C#4 | rock/1/F#4 the/.5/E4 night/1/D#4 a-/.5/E4 way/1/E4 | ~/2/D#4 _/2 |
+
+[Interlude]
+_/1 And/1/A3 when/1/C#4 the/.5/D#4 ~/.5/C#4 | groove/1/E4 is/1/A3 dead/1/C#4 and/.5/D#4 gone/.5/A3 | ~/3/A3 _/1 |
+_/2.5 You/.5/C#4 know/.5/D#4 that/.5/C#4 | love/3/A4 sur-/.5/E4 vives/.5/C#4 | ~/2/C#4 _/.5 So/.5/C#4 we/.5/D#4 can/.5/C#4 |
+rock/2.5/A4 _/.5 for-/.5/E4 e-/.5/E4 | _/.5 ver,/3/D#4 _/.5 | on/4/C#4 |
+
+[Bridge]
+_/4 | _/4 | _/4 | _/4 | _/4 |
+_/.5 I/.5/G#4 wan-/.5/A4 na/.5/G#4 rock/.5/C#5 _/.5 with/.5/A4 you/.5/G#4 |
+_/.5 I/.5/G#4 wan-/.5/A4 na/.5/G#4 groove/.5/C#5 _/.5 with/.5/A4 you/.5/G#4 | ~/4/G#4 | ~/4/G#4 | _/4 | _/4 | _/4 | _/4 |
+_/.5 I/.5/G#4 wan-/.5/A4 na/.5/G#4 rock/.5/C#5 _/.5 with/.5/A4 you/.5/G#4 |
+_/.5 I/.5/G#4 wan-/.5/A4 na/.5/G#4 groove/.5/C5 I/.5/A3 wan-/.5/B3 na/.5/D4 |
+
+[Outro]
+rock/4/B4 | ~/2/B4 ~/.25/B4 _/.5 with/.5/Gb4 you/.25/D4 ~/.5/B3 | ~/1.5/D4 _/.5 girl/1/Gb4 ~/.5/E4 ~/.5/D4 | ~/1/D4 _/2.5 Rock/.5/B4 |
+_/.25 with/.5/C5 you/.25/A4 ~/.5/Gb4 _/.5 rock/.75/B4 with/.5/A4 you/.25/A4 ~/.5/Gb4 | _/1 girl/.5/E4 ~/1/D4 _/1.5 |
+Dance/1/G4 the/.5/G4 night/1.5/A4 a-/.5/G4 way/.5/Gb4 | ~/2/E4 _/.5 I/.5/A3 wan-/.5/B3 na/.5/D4 | rock/1/B4 with/.5/Gb4 you/1/D4 _/1.5 | _/4 |
+Rock/1/A4 you/1/Gb4 in-/1/D4 to/.5/B3 day/.5/A3 | ~/2/A3 _/.5 I/.5/A3 wan-/.5/B3 na/.5/D4 |
+rock/1.75/B4 with/.5/Gb4 you/.25/E4 ~/.25/D4 ~/.25/B3 ~/1/D4 | ~/1/D4 _/3 |
+Rock/1/G4 the/.5/Gb4 night/1/E4 a-/.5/Gb4 way/.5/Gb4 ~/.5/E4 | ~/1.5/E4 _/.5 Feel/.75/B4 the/.75/B4 heat/.25/Gb4 ~/.25/E4 | ~/.75/Gb4
+_/1 Feel/.5/B4 the/.25/A4 beat/.5/A4 ~/.5/Gb4 _/.5 | _/4 |
+Rock/1/A4 you/1/A4 in-/1/A4 to/.5/Gb4 day/.5/A4 | ~/2/A4 ~/.5/A4 _/.5 I/.375/Gb4 wan-/.375/A4 na/.25/Gb4 |
+_/.5 rock/2/B4 ~/.5/A4 ~/.5/G4 ~/.5/Gb4 | ~/.5/E4 ~/.5/D4 _/3 |
+rock/.75/G4 the/.25/G4 night/1.5/A4 a-/.25/G4 way/.5/Gb4 ~/.75/E4 | ~/2/E4 _/2 | _/4 |

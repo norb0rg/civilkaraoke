@@ -1,3 +1,6 @@
+import { APP_DRAWING, Anatomy3D, REST_ARTIC } from "../ui/render/anatomy3d.js";
+import * as THREE from "three";
+// src/rig/head.ts
 /**
 * The CHIMERA head worn by the body rig: the app's own 3D head (src/ui/render/anatomy3d.ts),
 * drawn live, carried by the rig's head bone. Its skin is a grid grown from the rig's neck rim:
@@ -22,34 +25,33 @@
 * Colours are the app's, as display values: render with `renderer.outputColorSpace =
 * THREE.LinearSRGBColorSpace`, as the app's 3D view does (RigView's lines are encoded to match).
 */
-import * as THREE from "three";
-import { Anatomy3D, APP_DRAWING, REST_ARTIC } from "../ui/render/anatomy3d.js";
 /** how far up the head's neck the body reaches (template cm), the body's size against the head's */
-const NECK_BLEND = 5.5, SIZE = .88;
+var NECK_BLEND = 5.5;
+var SIZE = .88;
 /** the band under the rim that is drawn in to the head's neck (body cm) */
-const FIT_BAND = 9;
+var FIT_BAND = 9;
 /** the head's turn is taken up the neck from this far under the rim (body cm) to this far above it (template cm) */
-const TURN_DOWN = 10, TURN_UP = 9;
+var TURN_DOWN = 10;
+var TURN_UP = 9;
 /** how bright the scalp's lines are against the face's, and over how far (template cm) across the hairline they fall to it */
-const SCALP_DIM = .22, SCALP_BLEND = 5.5;
-/** how many rings of the body's neck under the rim settle with the head's lower rows */
-const SETTLE = 3;
+var SCALP_DIM = .22;
+var SCALP_BLEND = 5.5;
 /** the crown is closed where the head has narrowed to this (mean radius, template cm) */
-const CAP = 6.4;
+var CAP = 6.4;
 /** how far round the mouth the skin takes a share of the lips' move: rows above and below the
 *  lips' line, and columns past the mouth's corners */
-const MOUTH = {
+var MOUTH = {
 	rows: 3,
 	beyond: 3
 };
-const VIEW = {
+var VIEW = {
 	pressure: true,
 	particles: true,
 	grid: false,
 	calipers: false
 };
 /** points along the lips' line (Anatomy3D.lipEdges) */
-const LIP_POINTS = 24;
+var LIP_POINTS = 24;
 /**
 * The head's looks, from the app's head to the outside of one:
 *  - `classic`: the app's head as it draws itself (its own wireframe, its insides at full), the
@@ -58,7 +60,7 @@ const LIP_POINTS = 24;
 *  - `vocal`: the grid and bright features in front, the insides at half: for singing and speaking
 *  - `outside`: the grid and the brightest features, the insides faint: for acting, the voice aside
 */
-export const HEAD_LOOKS = {
+var HEAD_LOOKS = {
 	classic: {
 		inner: 1,
 		bone: 1,
@@ -92,13 +94,13 @@ export const HEAD_LOOKS = {
 		features: 1.8
 	}
 };
-export const HEAD_LOOK = "vocal";
-const smooth = (x) => {
+var HEAD_LOOK = "vocal";
+var smooth = (x) => {
 	const t = Math.max(0, Math.min(1, x));
 	return t * t * (3 - 2 * t);
 };
 /** the hairline: the lowest height hair grows at (template cm), by the angle round from the front */
-const HAIRLINE = [
+var HAIRLINE = [
 	[0, 19.4],
 	[.7, 18.7],
 	[1.2, 15.2],
@@ -106,12 +108,10 @@ const HAIRLINE = [
 	[2.4, 8.2],
 	[Math.PI, 6.6]
 ];
-const hairline = (a) => {
-	for (let i = 1; i < HAIRLINE.length; i++) {
-		if (a <= HAIRLINE[i][0]) {
-			const [a0, y0] = HAIRLINE[i - 1], [a1, y1] = HAIRLINE[i];
-			return y0 + (y1 - y0) * (a - a0) / (a1 - a0);
-		}
+var hairline = (a) => {
+	for (let i = 1; i < HAIRLINE.length; i++) if (a <= HAIRLINE[i][0]) {
+		const [a0, y0] = HAIRLINE[i - 1], [a1, y1] = HAIRLINE[i];
+		return y0 + (y1 - y0) * (a - a0) / (a1 - a0);
 	}
 	return HAIRLINE[HAIRLINE.length - 1][1];
 };
@@ -120,7 +120,7 @@ const hairline = (a) => {
 * skin is added to the rig's mesh, and the head bone moved to the head's pivot. Call it once per
 * rig, before making a RigView of it.
 */
-export function wearHead(rig, model, opts = {}) {
+function wearHead(rig, model, opts = {}) {
 	let look = {
 		...HEAD_LOOKS[HEAD_LOOK],
 		...opts.look
@@ -153,7 +153,6 @@ export function wearHead(rig, model, opts = {}) {
 		...REST_ARTIC,
 		lipWidth: 1
 	}, LIP_POINTS).upper;
-	// ------------------------------------------------------------------ the body's neck fitted to the head's
 	const y = shape.y0 + NECK_BLEND * k, sec = shape.at(y);
 	const f = {
 		neckX: sec ? (sec.F + sec.Bk) / 2 : -2 * k,
@@ -166,16 +165,12 @@ export function wearHead(rig, model, opts = {}) {
 	const anchor = new THREE.Vector3(f.neckX, f.neckY, 0);
 	const P = rig.rest, top = rc.y;
 	{
-		// over the band under the rim each vertex is drawn in or out to the head's ring (a
-		// superellipse, as the head's cross-sections), the more the nearer the rim, so the neck runs
-		// up into the head as one column; the rim itself is made level
 		const a = f.neckA / s, b = f.neckB / s, E = 2.2;
 		for (let i = 0; i < rig.bodyVertices; i++) {
 			const t = THREE.MathUtils.smoothstep(P[3 * i + 1], top - FIT_BAND, top - .3);
 			if (t <= 0) continue;
 			const dx = P[3 * i] - rc.x, dz = P[3 * i + 2], r = Math.hypot(dx, dz) || 1;
-			const ring = Math.pow(Math.pow(Math.abs(dx / r) / a, E) + Math.pow(Math.abs(dz / r) / b, E), -1 / E);
-			const to = (r + (ring - r) * t) / r;
+			const to = (r + (Math.pow(Math.pow(Math.abs(dx / r) / a, E) + Math.pow(Math.abs(dz / r) / b, E), -1 / E) - r) * t) / r;
 			P[3 * i] = rc.x + dx * to;
 			P[3 * i + 2] = dz * to;
 		}
@@ -189,16 +184,13 @@ export function wearHead(rig, model, opts = {}) {
 	};
 	/** how much of the head's turn the neck takes at a height above the rim (head cm; negative: under it) */
 	const neckShare = (h) => smooth((h + TURN_DOWN * s) / (TURN_UP * k + TURN_DOWN * s));
-	// ------------------------------------------------------------------ the head's skin
 	const N = rig.rim.length, step = 1.5;
 	const rim = new Array(3 * N);
 	rig.rim.forEach((v, i) => toHead(v, rim, 3 * i));
 	let mean = 0;
 	for (let i = 0; i < N; i++) mean += rim[3 * i + 1] / N;
 	const hTop = anchor.y;
-	// each column's turn round the head, from where its rim vertex is, read off one cross-section
 	const turns = Array.from({ length: N }, (_, i) => head.skinTurn(model, mean, rim[3 * i], rim[3 * i + 2]));
-	// the rim crowds its vertices at the throat; up the head the columns ease to an even spacing
 	const order = turns.map((t, i) => [t, i]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 	const rank = new Array(N);
 	order.forEach((i, n) => rank[i] = n);
@@ -217,9 +209,7 @@ export function wearHead(rig, model, opts = {}) {
 		ys.push(yy);
 		if (yy > (shape.y0 + shape.y1) / 2 && radius(yy) < CAP * k) break;
 	}
-	// the row nearest the lips' line is brought onto it (the rows round it give way a little), so
-	// the mouth's loops sit evenly in the block they replace
-	const lipMid = 3 * Math.floor(lipsRest.length / 6), yc = lipsRest[lipMid + 1];
+	const yc = lipsRest[3 * Math.floor(lipsRest.length / 6) + 1];
 	const rm = ys.reduce((b, yy, r) => Math.abs(yy - yc) < Math.abs(ys[b] - yc) ? r : b, 0);
 	{
 		const dy = yc - ys[rm], reach = MOUTH.rows + 2;
@@ -252,14 +242,12 @@ export function wearHead(rig, model, opts = {}) {
 		}
 		at.push(row);
 	});
-	// from the rim up to the mouth the mesh is relaxed (the neck runs into the jaw in one curve);
-	// the rim and the top of the body's neck settle with it, less the further under the rim
 	const hold = ys.map((yy) => 1 - smooth((yy - hTop - 3.6 * k) / (2.4 * k)));
-	const patch = neckPatch(rig, SETTLE + 1), B = patch.ids.length;
+	const patch = neckPatch(rig, 4), B = patch.ids.length;
 	const bp = new Array(3 * B);
 	patch.ids.forEach((v, n) => toHead(v, bp, 3 * n));
 	const was0 = bp.slice();
-	const loose = patch.hops.map((h) => Math.max(0, 1 - h / (SETTLE + 1)));
+	const loose = patch.hops.map((h) => Math.max(0, 1 - h / 4));
 	for (let pass = 0; pass < 24; pass++) {
 		const wb = bp.slice(), wp = rest.slice();
 		for (let n = 0; n < B; n++) {
@@ -271,34 +259,27 @@ export function wearHead(rig, model, opts = {}) {
 				bp[3 * n + c] += .5 * loose[n] * (sum / cnt - wb[3 * n + c]);
 			}
 		}
-		for (let r = 0; r < R - 2 && hold[r] > 0; r++) {
-			for (let i = 0; i < N; i++) {
-				const o = 3 * (N * r + i), e = 3 * (N * r + (i + 1) % N), w = 3 * (N * r + (i + N - 1) % N);
-				for (let c = 0; c < 3; c++) rest[o + c] += .5 * hold[r] * ((wp[e + c] + wp[w + c] + (r > 0 ? wp[o - 3 * N + c] : wb[3 * i + c]) + wp[o + 3 * N + c]) / 4 - wp[o + c]);
-			}
+		for (let r = 0; r < R - 2 && hold[r] > 0; r++) for (let i = 0; i < N; i++) {
+			const o = 3 * (N * r + i), e = 3 * (N * r + (i + 1) % N), w = 3 * (N * r + (i + N - 1) % N);
+			for (let c = 0; c < 3; c++) rest[o + c] += .5 * hold[r] * ((wp[e + c] + wp[w + c] + (r > 0 ? wp[o - 3 * N + c] : wb[3 * i + c]) + wp[o + 3 * N + c]) / 4 - wp[o + c]);
 		}
 	}
-	// the settled neck back into the body's rest
 	patch.ids.forEach((v, n) => {
 		for (let c = 0; c < 3; c++) P[3 * v + c] += (bp[3 * n + c] - was0[3 * n + c]) / s;
 	});
-	for (let r = 0; r < R; r++) {
-		for (let i = 0; i < N; i++) {
-			const o = N * r + i, w = head.skinWeights(model, rest[3 * o], rest[3 * o + 1]);
-			jaw[o] = w.jaw;
-			cheek[o] = w.cheek;
-			turn[o] = Math.max(facing[o], neckShare(rest[3 * o + 1] - hTop));
-		}
+	for (let r = 0; r < R; r++) for (let i = 0; i < N; i++) {
+		const o = N * r + i, w = head.skinWeights(model, rest[3 * o], rest[3 * o + 1]);
+		jaw[o] = w.jaw;
+		cheek[o] = w.cheek;
+		turn[o] = Math.max(facing[o], neckShare(rest[3 * o + 1] - hTop));
 	}
 	const lipLine = head.lipBox(model).bottom;
 	for (let pass = 0; pass < 8; pass++) {
 		const was = jaw.slice();
-		for (let r = 0; r < R - 1; r++) {
-			for (let i = 0; i < N; i++) {
-				const o = N * r + i, away = Math.max(smooth((Math.abs(at[r][i]) - .55) / .5), smooth((lipLine - .6 * k - ys[r]) / k));
-				const dn = r > 0 ? was[o - N] : 0;
-				jaw[o] += .5 * away * ((was[N * r + (i + 1) % N] + was[N * r + (i + N - 1) % N] + dn + was[o + N]) / 4 - was[o]);
-			}
+		for (let r = 0; r < R - 1; r++) for (let i = 0; i < N; i++) {
+			const o = N * r + i, away = Math.max(smooth((Math.abs(at[r][i]) - .55) / .5), smooth((lipLine - .6 * k - ys[r]) / k));
+			const dn = r > 0 ? was[o - N] : 0;
+			jaw[o] += .5 * away * ((was[N * r + (i + 1) % N] + was[N * r + (i + N - 1) % N] + dn + was[o + N]) / 4 - was[o]);
 		}
 	}
 	const rimShare = Array.from({ length: N }, (_, i) => neckShare(bp[3 * i + 1] - hTop));
@@ -313,7 +294,6 @@ export function wearHead(rig, model, opts = {}) {
 		}
 	}
 	const pivot = head.pivot(model);
-	// the crown: M × M quads inside the last ring, lifted on to the head's top
 	const ringAt = N * (R - 1), j0 = -Math.floor(M / 2);
 	const ringP = (j) => rest.subarray(3 * (ringAt + col(j)), 3 * (ringAt + col(j)) + 3);
 	const capAt = (i, j) => j === 0 ? ringAt + col(j0 + i) : i === M ? ringAt + col(j0 + M + j) : j === M ? ringAt + col(j0 + 3 * M - i) : i === 0 ? ringAt + col(j0 + 4 * M - j) : N * R + (i - 1) * (M - 1) + (j - 1);
@@ -327,46 +307,36 @@ export function wearHead(rig, model, opts = {}) {
 		return (lo + hi) / 2;
 	};
 	const cA = ringP(j0), cB = ringP(j0 + M), cC = ringP(j0 + 2 * M), cD = ringP(j0 + 3 * M);
-	for (let i = 1; i < M; i++) {
-		for (let j = 1; j < M; j++) {
-			const u = i / M, v = j / M, o = 3 * capAt(i, j);
-			const b = ringP(j0 + i), t = ringP(j0 + 3 * M - i), l = ringP(j0 + 4 * M - j), r = ringP(j0 + M + j);
-			for (const c of [0, 2]) rest[o + c] = (1 - v) * b[c] + v * t[c] + (1 - u) * l[c] + u * r[c] - ((1 - u) * (1 - v) * cA[c] + u * (1 - v) * cB[c] + u * v * cC[c] + (1 - u) * v * cD[c]);
-			rest[o + 1] = domeY(rest[o], rest[o + 2]);
-			turn[capAt(i, j)] = 1;
-		}
+	for (let i = 1; i < M; i++) for (let j = 1; j < M; j++) {
+		const u = i / M, v = j / M, o = 3 * capAt(i, j);
+		const b = ringP(j0 + i), t = ringP(j0 + 3 * M - i), l = ringP(j0 + 4 * M - j), r = ringP(j0 + M + j);
+		for (const c of [0, 2]) rest[o + c] = (1 - v) * b[c] + v * t[c] + (1 - u) * l[c] + u * r[c] - ((1 - u) * (1 - v) * cA[c] + u * (1 - v) * cB[c] + u * v * cC[c] + (1 - u) * v * cD[c]);
+		rest[o + 1] = domeY(rest[o], rest[o + 2]);
+		turn[capAt(i, j)] = 1;
 	}
-	// the quads (grid numbering: the rim's N, then the rows', then the crown's)
 	const grid = [];
-	for (let r = 0; r < R; r++) {
-		for (let i = 0; i < N; i++) {
-			const j = (i + 1) % N;
-			grid.push(N * r + i, N * r + j, N * (r + 1) + j, N * (r + 1) + i);
-		}
+	for (let r = 0; r < R; r++) for (let i = 0; i < N; i++) {
+		const j = (i + 1) % N;
+		grid.push(N * r + i, N * r + j, N * (r + 1) + j, N * (r + 1) + i);
 	}
-	// the crown's quads, wound as the sides' are
 	const pt = (P, g) => new THREE.Vector3(P[3 * g], P[3 * g + 1], P[3 * g + 2]);
 	/** which way a quad (rest numbering) faces, against outwards from the head's axis: + or − */
 	const facingOf = (P, a, b, c, d) => {
-		const n = new THREE.Vector3().crossVectors(pt(P, c).sub(pt(P, a)), pt(P, d).sub(pt(P, b)));
-		return n.dot(pt(P, a).sub(new THREE.Vector3(pivot.x, P[3 * a + 1], 0)));
+		return new THREE.Vector3().crossVectors(pt(P, c).sub(pt(P, a)), pt(P, d).sub(pt(P, b))).dot(pt(P, a).sub(new THREE.Vector3(pivot.x, P[3 * a + 1], 0)));
 	};
 	const side = Math.sign(facingOf(rest, N * Math.floor(R / 2), N * Math.floor(R / 2) + 1, N * Math.floor(R / 2) + N + 1, N * Math.floor(R / 2) + N));
 	{
 		const up = new THREE.Vector3().crossVectors(pt(rest, capAt(1, 1)).sub(pt(rest, capAt(0, 0))), pt(rest, capAt(0, 1)).sub(pt(rest, capAt(1, 0)))).y;
-		for (let i = 0; i < M; i++) {
-			for (let j = 0; j < M; j++) {
-				const q = [
-					capAt(i, j),
-					capAt(i + 1, j),
-					capAt(i + 1, j + 1),
-					capAt(i, j + 1)
-				].map((g) => g + N);
-				grid.push(...side * up > 0 ? q : q.reverse());
-			}
+		for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+			const q = [
+				capAt(i, j),
+				capAt(i + 1, j),
+				capAt(i + 1, j + 1),
+				capAt(i, j + 1)
+			].map((g) => g + N);
+			grid.push(...side * up > 0 ? q : q.reverse());
 		}
 	}
-	// how bright each point's lines are: the face's full, the scalp's dimmer, eased across the hairline
 	const tone0 = new Float32Array(count);
 	for (let p = 0; p < count; p++) {
 		if (p >= N * R) {
@@ -374,29 +344,17 @@ export function wearHead(rig, model, opts = {}) {
 			continue;
 		}
 		const r = Math.floor(p / N), i = p % N, above = rest[3 * p + 1] / k - hairline(Math.min(Math.PI, Math.abs(at[r][i])));
-		tone0[p] = 1 - (1 - SCALP_DIM) * smooth((above + 1) / SCALP_BLEND);
+		tone0[p] = 1 - .78 * smooth((above + 1) / SCALP_BLEND);
 	}
-	// ------------------------------------------------------------------ the mouth
-	// The grid runs on over the mouth, square for square. Its row on the lips' line (see `rm`) is
-	// cut open between the columns nearest the corners of the mouth at its widest: each point there
-	// has an upper lip's copy (the quads above take it) and a lower lip's (the quads below). At rest
-	// the cut lies on the lips' line, evenly from corner to corner, the two copies together. Each
-	// frame the cut is laid on the lips the head draws, from their corners as they are (a rounded
-	// mouth gathers the skin in towards it, as lips do), and the rows above and below, and the
-	// columns past the corners, take a share of the lips' move that lessens away from them.
 	const rv = (r, j) => N * r + col(j);
 	const m0 = lipsRest.length / 3 - 1, zc = (Math.abs(lipsRest[2]) + Math.abs(lipsRest[3 * m0 + 2])) / 2;
 	const zOf = (r, j) => rest[3 * rv(r, j) + 2];
 	let J = 1;
 	for (let j = 2; j < N / 4; j++) if (Math.abs(Math.abs(zOf(rm, j)) - zc) < Math.abs(Math.abs(zOf(rm, J)) - zc)) J = j;
 	const { rows: MR, beyond: MB } = MOUTH;
-	// The lips' share fades over MOUTH.rows rows each way, and below the mouth it's gone by the first
-	// row over the rim (a small head has few rows there: a child's mouth is two up): that row
-	// still blends the neck's motion with the head's, and the lips' move on it folded the grid
-	// under the chin with the head turned.
 	const fadeUp = MR + 1, fadeDown = Math.min(MR + 1, rm);
 	if (rm < 1 || rm + MR > R - 2) throw new Error(`the mouth's row (${rm}) is too near the head's rim or crown (rows 0 to ${R - 1})`);
-	const extra = 2 * J - 1, kept = count + extra;
+	const kept = count + (2 * J - 1);
 	/** the lower lip's copy of the slit's point j (−J < j < J; rest numbering) */
 	const lower = (j) => count + j + J - 1;
 	const restC = new Float32Array(3 * kept), jawC = new Float32Array(kept), cheekC = new Float32Array(kept), turnC = new Float32Array(kept), toneC = new Float32Array(kept);
@@ -411,50 +369,40 @@ export function wearHead(rig, model, opts = {}) {
 		toneC[p] = tone0[from];
 		colC[p] = from < N * R ? from % N : -1;
 	}
-	// the cut laid on the lips' line at rest; its points' places along the lips (0 to 1, −z to +z)
 	const along = (j) => Math.max(0, Math.min(1, (j + J) / (2 * J)));
 	for (let j = -J; j <= J; j++) {
 		sample(lipsRest, along(j), restC, 3 * rv(rm, j));
 		if (Math.abs(j) < J) sample(lipsRest, along(j), restC, 3 * lower(j));
 	}
-	// the quads under the slit take the lower lip's copies
 	const quads = grid.slice();
-	const cut = new Map();
+	const cut = /* @__PURE__ */ new Map();
 	for (let j = -J + 1; j < J; j++) cut.set(N + rv(rm, j), N + lower(j));
 	for (let f = 4 * N * rm; f < 4 * N * (rm + 1); f++) quads[f] = cut.get(quads[f]) ?? quads[f];
 	/** the points that take a share of the lips' move: where along the lips (0 to 1, −z to +z), which lip (−1 lower), how much */
 	const lipShare = [];
-	for (let r = rm - fadeDown + 1; r < rm + fadeUp; r++) {
-		for (let j = -J - MB; j <= J + MB; j++) {
-			const w = (1 - Math.abs(r - rm) / (r < rm ? fadeDown : fadeUp)) * (Math.abs(j) <= J ? 1 : 1 - (Math.abs(j) - J) / (MB + 1));
-			lipShare.push({
-				v: rv(r, j),
-				s: along(j),
-				lip: r < rm ? -1 : 1,
-				w
-			});
-			if (r === rm && Math.abs(j) < J) lipShare.push({
-				v: lower(j),
-				s: along(j),
-				lip: -1,
-				w
-			});
-		}
+	for (let r = rm - fadeDown + 1; r < rm + fadeUp; r++) for (let j = -J - MB; j <= J + MB; j++) {
+		const w = (1 - Math.abs(r - rm) / (r < rm ? fadeDown : fadeUp)) * (Math.abs(j) <= J ? 1 : 1 - (Math.abs(j) - J) / (MB + 1));
+		lipShare.push({
+			v: rv(r, j),
+			s: along(j),
+			lip: r < rm ? -1 : 1,
+			w
+		});
+		if (r === rm && Math.abs(j) < J) lipShare.push({
+			v: lower(j),
+			s: along(j),
+			lip: -1,
+			w
+		});
 	}
-	// ------------------------------------------------------------------ onto the rig
 	const n0 = rig.n;
 	const head0 = rig.bone("head");
 	/** a skin point's index in the rig's mesh (grid numbering: the rim's first) */
 	const gi = (g) => g < N ? rig.rim[g] : n0 + g - N;
 	const points = new Float32Array(3 * kept);
 	for (let p = 0; p < kept; p++) for (let c = 0; c < 3; c++) points[3 * p + c] = (restC[3 * p + c] - anchor.getComponent(c)) / s + rc.getComponent(c);
-	// The body's neck under the rim takes its share of the head's turn: the rim's bones give way to
-	// the head's from TURN_DOWN under the rim, the same at every turn round the neck. Each point of
-	// the skin above is then its column's rim vertex's bones and the head's, by how much of the
-	// head's turn it takes.
 	neckWeights(rig, rc.y, (yb) => neckShare(s * (yb - rc.y)), head0);
 	const rimSkin = rig.rim.map((v) => {
-		// the rim vertex's bones other than the head, as a whole
 		const list = [];
 		for (let j = 0; j < rig.INF; j++) {
 			const b = rig.skinIndex[rig.INF * v + j], w = rig.skinWeight[rig.INF * v + j];
@@ -471,22 +419,15 @@ export function wearHead(rig, model, opts = {}) {
 		skin.push(list);
 	}
 	rig.attach(points, quads.map(gi), skin, toneC);
-	// the grid over the head at the look's brightness, eased in from the rim to the jaw
 	const skinEase = Array.from({ length: kept }, (_, p) => smooth((restC[3 * p + 1] - hTop) / (4 * k)));
 	const skinAs = (b) => {
 		for (let p = 0; p < kept; p++) rig.tone[n0 + p] = toneC[p] * (1 - (1 - b) * skinEase[p]);
 	};
 	skinAs(look.skin);
-	// the head turns about its own pivot
 	const pivotBody = pivot.clone().sub(anchor).divideScalar(s).add(rc);
 	rig.H[head0].copy(pivotBody);
 	rig.weightsChanged();
-	// ------------------------------------------------------------------ the face's skin, moving
-	// The jaw carries the lower face and the cheeks puff (Anatomy3D.skinNow, by each point's
-	// weights); the grid's cut follows the lips as the head draws them, and the points round it take
-	// a share of the lips' move. What each point has moved (head cm) is added to the skinned body by
-	// the head bone (`face`).
-	const now = new Float32Array(restC.length), moved = new Float32Array(restC.length), lip = new Float32Array(6);
+	const now = new Float32Array(restC.length), moved = new Float32Array(restC.length), lip = /* @__PURE__ */ new Float32Array(6);
 	const faceNow = (a) => {
 		head.skinNow(model, a, restC, jawC, cheekC, now);
 		const mouth = head.lipEdges(model, a, LIP_POINTS);
@@ -497,7 +438,6 @@ export function wearHead(rig, model, opts = {}) {
 		}
 		for (let i = 0; i < now.length; i++) moved[i] = now[i] - restC[i];
 	};
-	// ------------------------------------------------------------------ the head's lines, on the head bone
 	const mount = new THREE.Group();
 	mount.matrixAutoUpdate = false;
 	mount.add(head.headGroup);
@@ -527,15 +467,11 @@ export function wearHead(rig, model, opts = {}) {
 			head.resize(w, h);
 		},
 		update(camera, a, tele, dt) {
-			// head cm → body cm → the head bone's transform (the rig's frame: the mount's parent is the RigView's)
 			const i = head0;
 			m.compose(rig.P[i], rig.S[i], one).multiply(unH.makeTranslation(-rig.H[i].x, -rig.H[i].y, -rig.H[i].z)).multiply(toBody);
 			mount.matrix.copy(m);
-			// its world transform now, through its parents' as they are now (they may have moved since
-			// they were last drawn; a matrix set by hand isn't flagged as changed by itself)
 			mount.matrixWorldNeedsUpdate = true;
 			mount.updateWorldMatrix(true, true);
-			// the features full from in front, dimmer as the face turns away (they're seen through the head); in the world's frame
 			camera.getWorldPosition(eye);
 			piv.copy(pivot).applyMatrix4(mount.matrixWorld);
 			fwd.set(1, 0, 0).transformDirection(mount.matrixWorld);
@@ -550,7 +486,6 @@ export function wearHead(rig, model, opts = {}) {
 		face(base, out) {
 			if (out !== base) out.set(base);
 			const S = rig.S[head0], sc = rig.sc[head0];
-			// every point of the head's skin (the rim is the body's, and doesn't move)
 			for (let p = 0; p < kept; p++) {
 				v3.set(moved[3 * p], moved[3 * p + 1], moved[3 * p + 2]).multiplyScalar(sc / s).applyQuaternion(S);
 				const o = 3 * (n0 + p);
@@ -572,7 +507,7 @@ function sample(line, s, out, o) {
 }
 /** the body's vertices within `rings` edges of the rim: the rim's first, in its order; how many edges each is from it; its neighbours as places in that list */
 function neckPatch(rig, rings) {
-	const at = new Map(), ids = [], hops = [];
+	const at = /* @__PURE__ */ new Map(), ids = [], hops = [];
 	let ring = rig.rim;
 	for (let d = 0; d <= rings; d++) {
 		const next = [];
@@ -616,7 +551,6 @@ function neckWeights(rig, rimY, share, head) {
 		const out = list.map(([b, w]) => [b, (1 - tau) * w / other]);
 		out.push([head, tau]);
 		out.sort((a, b) => b[1] - a[1]);
-		// the strongest INF, summing to 1
 		const top = out.slice(0, INF), sum = top.reduce((t, [, w]) => t + w, 0) || 1;
 		for (let j = 0; j < INF; j++) {
 			rig.skinIndex[INF * i + j] = top[j]?.[0] ?? 0;
@@ -624,3 +558,4 @@ function neckWeights(rig, rimY, share, head) {
 		}
 	}
 }
+export { HEAD_LOOK, HEAD_LOOKS, wearHead };

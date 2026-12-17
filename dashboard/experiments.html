@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vis · Experiments</title>
+<!-- Claude's tab: whatever is being shown or tried at the moment; it changes with the work. Now: the Spice99 overlays
+     (~/vision/visuals, made 2026-12-16) over the live camera, as a demo that runs by itself. -->
+<style>
+  :root { --bg: #111214; --panel: #1a1c1f; --line: #2a2d31; --text: #e6e6e6; --dim: #8b9097; --accent: #e040fb; --ok: #3ddc84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 4px 12px; border-radius: 5px; color: var(--dim); text-decoration: none; font-weight: 600; font-size: 13px; }
+  nav a:hover { color: var(--text); } nav a[aria-current] { background: #2b2e33; color: var(--text); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); } }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
+  .note { color: var(--dim); font-size: 13px; margin: 0 0 12px; }
+
+  /* the picture: camera underneath, the overlays on top, two layers so one scene fades into the next */
+  #stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 170px); background: #000; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; }
+  #stage:fullscreen { max-height: none; border: 0; border-radius: 0; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cam-say { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 13px; }
+  .layer { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+  .layer.on { opacity: 1; }
+  .layer > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #caption { position: absolute; left: 14px; bottom: 14px; max-width: min(520px, 70%); padding: 8px 12px; border-radius: 4px;
+             background: rgba(10, 11, 12, .72); backdrop-filter: blur(3px); transition: opacity .4s; font-size: 13px; }
+  #caption b { font-size: 15px; } #caption .kind { color: var(--accent); font-weight: 600; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  #caption .what { color: #c9cdd2; margin-top: 2px; }
+  #stage.bare #caption { opacity: 0; }
+  #bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); width: 0; }
+
+  .controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { padding: 5px 12px; border: 1px solid #454a51; border-radius: 5px; background: #2b2e33; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover { filter: brightness(1.2); } button[aria-pressed=true] { background: #5d646e; }
+  .controls .hint { color: var(--dim); font-size: 12px; margin-left: auto; }
+
+  /* Source: folded like the Source on the Visuals tab, closed by default */
+  .srchead { display: flex; align-items: center; gap: 8px; }
+  .srchead .state { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--accent); }
+  .fold { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 2px 4px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12px;
+          text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .fold:hover { color: var(--text); filter: none; }
+  .fold::after { content: ""; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .fold[aria-expanded=true]::after { margin-top: 4px; transform: rotate(-135deg); }
+  #src-body { margin: 0 0 16px; }
+  .modes { display: inline-flex; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); border-radius: 5px; }
+  .modes button { padding: 5px 10px; border: 1px solid #454a51; margin-left: -1px; border-radius: 0; background: linear-gradient(#3a3e44, #2b2e33);
+                  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); color: #c9cdd2; font-size: 12px; font-weight: 600; }
+  .modes button:first-child { margin-left: 0; border-radius: 5px 0 0 5px; }
+  .modes button:last-child { border-radius: 0 5px 5px 0; }
+  .modes [aria-checked=true] { background: #5d646e; color: #fff; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45); }
+
+  #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  #list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+  #list li:hover { background: var(--panel); } #list li.now { background: #2b2e33; } #list li.now span:first-child { color: var(--accent); }
+  #list li small { display: block; color: var(--dim); font-size: 11px; }
+  #list li span:first-child { color: #5d646e; }
+</style>
+</head>
+<body>
+<header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/voice">Voice</a><a href="/karaoke/lab">Voice lab</a><a href="/experiments" aria-current="page">Experiments</a></nav></header>
+<main>
+  <section>
+    <p class="note">Claude's tab: what I'm showing you right now. Now: the new ones after your notes of 18 December (signal-echo, plum-haze, misprint-violet, a new liquid-oil, globe-calm) first, then the ones you kept (17 December, <code>~/vision/visuals</code>). Under them: the camera, or a black screen (Source, top right). A piece that is still rendering is skipped.</p>
+    <div id="stage">
+      <video id="cam" muted autoplay playsinline></video><div id="cam-say">Connecting to the camera…</div>
+      <div class="layer" id="la"></div><div class="layer" id="lb"></div>
+      <div id="caption"></div><div id="bar"></div>
+    </div>
+    <div class="controls">
+      <button id="prev">◀ Back</button><button id="pause">❚❚ Pause</button><button id="next">Next ▶</button>
+      <button id="cap" aria-pressed="true">Captions</button><button id="full">Full screen</button>
+      <span class="hint">Keys: space pause · ← → back/next · C captions · F full screen</span>
+    </div>
+  </section>
+  <aside>
+    <h2 class="srchead">Source<span class="state" id="src-state"></span><button type="button" class="fold" id="src-fold"></button></h2>
+    <div id="src-body">
+      <div class="modes" role="radiogroup" aria-label="Picture under the visuals" id="src-kind">
+        <button type="button" role="radio" data-v="camera">Camera</button><button type="button" role="radio" data-v="black">Black screen</button>
+      </div>
+    </div>
+    <h2>The program</h2>
+    <ol id="list"></ol>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const F = "/experiments/files/";
+// 18 Dec (and 17 Dec), after the user's notes on round 2 and the liquids; round 1 and the dropped ones are deleted
+const LOOPS = {
+  "signal-echo":      ["New · after signal-mark's echoes", "The outlined logo stays as a faint sliced ghost and keeps sending out echoes: every 7.5 s a wave of pink and violet copies drifts off sideways and fades, so waves always overlap. Now and then the signal slips into a colour split."],
+  "plum-haze":        ["New · plum-signal again, about its colours", "The plum haze is the piece: smoke round the edges reaching in, violet and pink light clouds moving through it, pink and violet streaks and bokeh. The logo has no white: twice a minute a pink and a violet copy slide into register and leave an afterimage; twice a minute everything tears."],
+  "misprint-violet":  ["New · misprint-stars without stars", "The riso wordmark in three inks out of register: red on top, violet drifting under it, a faint pink the other way; a slow plum cloud passes through the red. Ink boils, a glint sweeps across. No stars."],
+  "liquid-oil":       ["New · second try", "Oil on water broken up: drops of many sizes, from small beads to the odd pool, gathering in places and scattered in others; some deeper red; a sheen and thin glints. Still slow."],
+  "globe-calm":       ["New · globe-solo without the light", "No white scan and no glint on the globe: just the coral globe turning and the stars circling it."],
+  "liquid-flood":     ["Liquid, dim, whole screen", "A faint wet film of red and warm grey over the whole picture, flowing and folding, with fine ripples and gloss on the red ridges. Big slow openings drift through it; thinner in the middle."],
+  "liquid-bloom":     ["Liquid, dim, whole screen", "Drops of red ink blooming in water all over the screen, curling and folding as they spread, then thinning to grey and dissolving; always a few at different ages."],
+  "signal-color":     ["New · after signal-mark", "Only the colour moments, longer: twice a minute the logo flickers in with the pink/violet split and stays about 20 s, the split breathing open and closed and now and then jumping; then it leaves echoes. In between only a faint coloured ghost."],
+  "globe-solo":       ["New · after globe-scan", "The globe on its own: no logo, no dots in the corner, and the scan only once a minute. The stars circle it as before."],
+  "riso-alive":       ["Calmer · after riso-drift", "Less alive, dimmer, cooler: the symbols drift up the sides, breathing and wobbling only a little, now and then one stirs; no twinkling stars, and the grain holds still."],
+  "globe-scan":       ["Round 2 of globe-grid · sharp", "The band of light runs down the globe along its own latitude three times a minute, with the klubben-globe logo and the halftone corner."],
+  "misprint-stars":   ["Round 2 of misprint-title · title card", "The misprint wordmark alive: the pink print drifts in and out of register, the ink boils, a glint sweeps across, thin riso sparkles open and close on the letters' edges."],
+  "liquid-veil":      ["Round 2 of liquid-premiere · edgy", "A see-through veil round the borders that flows and folds into itself, glossy light on its ridges, sigils and the surfacing wordmark."],
+  "ticker-slow":      ["Round 2 of wordmark-ticker · sharp", "Bigger wordmarks, gliding slowly, no flicker, no stutter."],
+};
+const STILLS = {
+  "emblem-seal":      ["Still · badge", "The seal held still: the emblem's open loops black now, like the emblem, and the ring says only SPICE 99."],
+};
+const loop = (name, from, secs = 22) => ({kind: "Loop", name, layers: [{loop: name, from}], secs, ...txt(LOOPS[name])});
+const still = (name, secs = 10) => ({kind: "Still", name, layers: [{still: name}], secs, ...txt(STILLS[name])});
+const pair = (title, layers, secs, what) => ({kind: "Together", name: title, layers, secs, dir: "Two at once", what});
+function txt([dir, what]) { return {dir, what}; }
+const PROGRAM = [
+  loop("signal-echo", 0, 24), loop("plum-haze", 2, 26), loop("misprint-violet", 0, 20), loop("liquid-oil", 0, 24),
+  loop("globe-calm", 0, 20),
+  loop("signal-color", 3, 24), loop("globe-solo", 0, 22), loop("riso-alive", 0, 20),
+  still("emblem-seal", 10),
+  loop("liquid-flood", 8, 22), loop("liquid-bloom", 0, 22),
+  loop("globe-scan", 0, 20), loop("misprint-stars", 8, 18), loop("liquid-veil", 9, 18),
+  loop("ticker-slow", 0, 16),
+  pair("ticker-slow + signal-color", [{loop: "ticker-slow", from: 20}, {loop: "signal-color", from: 34}], 20,
+       "The ticker framing the top and bottom while the logo comes through in colour in the middle."),
+];
+
+// ---------------------------------------------------------------- the camera (WebRTC from the Pi, as on the Visuals tab)
+let pc = null;
+async function camera() {
+  try {
+    pc?.close(); pc = new RTCPeerConnection(); pc.addTransceiver("video", {direction: "recvonly"});
+    pc.ontrack = e => { $("cam").srcObject = new MediaStream([e.track]); $("cam-say").hidden = true; };
+    const mine = pc;
+    pc.onconnectionstatechange = () => { if (mine === pc && ["failed", "disconnected", "closed"].includes(mine.connectionState)) retry(); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && r(); setTimeout(r, 1000); });
+    const r = await fetch(`${location.protocol}//${location.hostname}:8889/aw-e600/whep`, {method: "POST", headers: {"Content-Type": "application/sdp"}, body: pc.localDescription.sdp});
+    if (!r.ok) throw new Error();
+    await pc.setRemoteDescription({type: "answer", sdp: await r.text()});
+  } catch { if (kind === "camera") retry(); }
+}
+let retrying;
+function retry() { if (kind !== "camera") return; $("cam-say").hidden = false; $("cam-say").textContent = "No camera feed right now (vis start feed). Trying again…"; clearTimeout(retrying); retrying = setTimeout(camera, 5000); }
+// ---------------------------------------------------------------- Source: the camera (default) or a black screen; remembered
+let kind = localStorage.getItem("exp-source") === "black" ? "black" : "camera";
+let srcOpen = localStorage.getItem("exp-source-open") === "1";          // folded by default
+function useSource() {
+  for (const b of $("src-kind").children) b.setAttribute("aria-checked", String(b.dataset.v === kind));
+  $("src-state").textContent = "· " + (kind === "black" ? "black screen" : "camera");
+  $("src-body").hidden = !srcOpen;
+  $("src-fold").textContent = srcOpen ? "Hide" : "Show"; $("src-fold").setAttribute("aria-expanded", String(srcOpen));
+  $("cam").hidden = kind === "black";
+  if (kind === "black") {                                              // no stream at all while black: nothing to pull over Wi-Fi
+    clearTimeout(retrying); const p = pc; pc = null; p?.close(); $("cam").srcObject = null; $("cam-say").hidden = true;
+  } else if (!pc) { $("cam-say").hidden = false; $("cam-say").textContent = "Connecting to the camera…"; camera(); }
+}
+for (const b of $("src-kind").children) b.onclick = () => { kind = b.dataset.v; localStorage.setItem("exp-source", kind); useSource(); };
+$("src-fold").onclick = () => { srcOpen = !srcOpen; localStorage.setItem("exp-source-open", srcOpen ? "1" : "0"); useSource(); };
+useSource();
+
+// ---------------------------------------------------------------- the demo
+let missing = 0, at = -1, paused = false, left = 0, shownAt = 0, front = $("la"), back = $("lb"), timer;
+function build(layer) {
+  if (layer.loop) {
+    const v = Object.assign(document.createElement("video"), {src: F + "loops/" + layer.loop + ".webm", muted: true, loop: true, playsInline: true, preload: "auto"});
+    v.addEventListener("loadedmetadata", () => { v.currentTime = layer.from || 0; }, {once: true});
+    return v;
+  }
+  return Object.assign(document.createElement("img"), {src: F + "stills/" + layer.still + ".png", alt: ""});
+}
+const ready = el => el.tagName === "IMG" ? (el.decode?.() ?? Promise.resolve()).catch(() => {}) :
+  new Promise(r => { el.addEventListener("seeked", r, {once: true}); el.addEventListener("error", r, {once: true}); setTimeout(r, 4000); });
+async function show(i) {
+  at = (i + PROGRAM.length) % PROGRAM.length; const s = PROGRAM[at], mine = at;
+  [...$("list").children].forEach((li, n) => li.classList.toggle("now", n === at));
+  $("list").children[at].scrollIntoView({block: "nearest"});
+  const els = s.layers.map(build); back.replaceChildren(...els);
+  await Promise.all(els.map(ready));
+  if (mine !== at) return;                                  // skipped on meanwhile
+  if (els.some(el => el.tagName === "VIDEO" && el.error)) {  // not rendered yet: the next one
+    $("list").children[at].querySelector("small").textContent = "still rendering…";
+    if (++missing < PROGRAM.length) return show(at + 1);
+    return;
+  }
+  missing = 0;
+  for (const el of els) if (el.tagName === "VIDEO" && !paused) el.play().catch(() => {});
+  back.classList.add("on"); front.classList.remove("on");
+  const old = front; setTimeout(() => { if (!old.classList.contains("on")) old.replaceChildren(); }, 1400);
+  [front, back] = [back, front];
+  $("caption").innerHTML = `<div class="kind">${s.kind} · ${at + 1} of ${PROGRAM.length}</div><b>${s.name}</b> <span style="color:var(--dim)">${s.dir}</span><div class="what">${s.what}</div>`;
+  left = s.secs * 1000; shownAt = performance.now(); tick();
+}
+function tick() {
+  clearTimeout(timer); if (paused) return;
+  timer = setTimeout(() => show(at + 1), left);
+}
+(function bar() {
+  const s = PROGRAM[at];
+  if (s) { const gone = paused ? s.secs * 1000 - left : s.secs * 1000 - left + (performance.now() - shownAt); $("bar").style.width = Math.min(100, 100 * gone / (s.secs * 1000)) + "%"; }
+  requestAnimationFrame(bar);
+})();
+function pause(on = !paused) {
+  if (on && !paused) left -= performance.now() - shownAt;
+  if (!on && paused) shownAt = performance.now();
+  paused = on; $("pause").textContent = paused ? "▶ Play" : "❚❚ Pause";
+  for (const v of front.querySelectorAll("video")) paused ? v.pause() : v.play().catch(() => {});
+  tick();
+}
+PROGRAM.forEach((s, n) => { const li = document.createElement("li"); li.innerHTML = `<span>${n + 1}</span><span>${s.name}<small>${s.kind} · ${s.dir}</small></span>`; li.onclick = () => show(n); $("list").append(li); });
+$("prev").onclick = () => show(at - 1); $("next").onclick = () => show(at + 1); $("pause").onclick = () => pause();
+$("cap").onclick = () => { const on = $("stage").classList.toggle("bare"); $("cap").setAttribute("aria-pressed", String(!on)); };
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("stage").requestFullscreen();
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === " ") { e.preventDefault(); pause(); } else if (e.key === "ArrowRight") show(at + 1); else if (e.key === "ArrowLeft") show(at - 1);
+  else if (e.key.toLowerCase() === "c") $("cap").click(); else if (e.key.toLowerCase() === "f") $("full").click();
+});
+show(0);
+</script>
+</body>
+</html>

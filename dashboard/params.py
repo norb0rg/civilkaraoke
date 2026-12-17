@@ -180,8 +180,8 @@ SETS = {"body-swap": {"My default": {"where": "inside", "normal": "50", "glide":
 
 SINGER_PARAMS = [
     p("song", "Song", SINGER, None, None, None, None, "What Chimera sings. Another song starts from the beginning.", choices=singer.choices),
-    p("view", "Chimera", SINGER, None, None, None, None, "What you see of Chimera: the head or the whole body in 3D, or the head from the side.",
-      keys={"head": "3D head", "body": "3D body", "flat": "Side view"}),
+    p("view", "Chimera", SINGER, None, None, None, None, "What you see of Chimera: the head in 3D (still, or roaming slowly round the picture), the whole body in 3D, or the head from the side.",
+      keys={"head": "3D head", "roam": "Roaming head", "body": "3D body", "flat": "Side view"}),
     p("voice", "Voice", SINGER, None, None, None, None, "The throat that sings. Another voice starts the song again.",
       keys={"male": "Man", "female": "Woman", "child": "Child"}),
     p("ring", "Ring", SINGER, None, None, None, None, "The singer's ring: a narrowed throat gives a piercing, operatic tone. Changing it starts the song again.",
@@ -194,7 +194,34 @@ SINGER_PARAMS = [
     p("music_level", "Backing volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud the backing track is."),
     p("delay", "Sound delay (ms)", SINGER, 0, 2000, 10, (0, 1000, 10),
       "How long the sound waits for the picture on the projector. Higher if the mouth comes after the sound, lower if it comes before. "
-      "A Bluetooth speaker adds its own delay, so it needs a lower value."),
+      "A Bluetooth speaker adds its own delay, so it needs a lower value."),    # How the 3D head looks and moves: only shown (and on the Chimera tab) for the looks in areas
+    p("size", "Size (%)", SINGER, 20, 400, 5, (30, 300, 5), "How big the head is: 100 is the height of the picture.", areas=["roam"]),
+    p("wander", "Wander (%)", SINGER, 0, 400, 5, (0, 250, 5), "How far it wanders round the picture. 0 keeps it in the middle.", areas=["roam"]),
+    p("speed", "Speed (%)", SINGER, 5, 800, 5, (10, 400, 5), "How fast it wanders, turns and tilts.", areas=["roam"]),
+    p("turn", "Turn (°)", SINGER, 0, 180, 1, (0, 120, 1), "How far it turns to each side: 0 always from the same angle, 90 from the front to the side.", areas=["roam"]),
+    p("tilt", "Tilt (°)", SINGER, 0, 90, 1, (0, 45, 1), "How far it leans over sideways.", areas=["roam"]),
+    p("nod", "Up and down (%)", SINGER, 0, 200, 5, (0, 150, 5), "How far the view drifts above and below the head.", areas=["roam"]),
+    p("pulse", "Pulse (%)", SINGER, 0, 400, 5, (0, 250, 5), "How much it jumps nearer on each syllable, and a little on each beat.", areas=["roam"]),
+    p("sing_zoom", "Nearer when singing (%)", SINGER, 0, 400, 5, (0, 250, 5), "How much nearer it comes while it sings.", areas=["roam"]),
+    p("jumps", "Quick moves (%)", SINGER, 0, 100, 5, (0, 100, 5), "Now and then it moves quickly to another place, size and angle: how often. 0: never.", areas=["roam"]),
+    p("shake", "Shake (%)", SINGER, 0, 200, 5, (0, 150, 5), "It shakes on loud, high notes.", areas=["roam"]),
+    p("inner", "Throat and tongue (%)", SINGER, 0, 300, 5, (0, 200, 5), "How bright the inside is: throat, tongue, brain and spine.", areas=["head", "roam"]),
+    p("bone", "Skull and jaw (%)", SINGER, 0, 300, 5, (0, 200, 5), "How bright the bones are.", areas=["head", "roam"]),
+    p("outline", "Side outline (%)", SINGER, 0, 300, 5, (0, 200, 5), "How bright the outline of the face from the side is.", areas=["head", "roam"]),
+    p("shell", "Head lines (%)", SINGER, 0, 300, 5, (0, 200, 5), "How bright the round lines of the head are.", areas=["head", "roam"]),
+    p("features", "Face (%)", SINGER, 0, 300, 5, (0, 200, 5), "How bright the eyes, nose, ears and lips are. Over 100 they turn blue and wider.", areas=["head", "roam"]),
+    p("particles", "Air particles", SINGER, None, None, None, None, "The air through the throat as moving particles.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("pressure", "Pressure colours", SINGER, None, None, None, None, "The airway coloured by the air pressure in it.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("grid", "Airway grid", SINGER, None, None, None, None, "The grid lines of the airway brighter.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("calipers", "Narrowest point", SINGER, None, None, None, None, "The narrowest point of the throat measured, in cm.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("lip_skin", "Lip skin", SINGER, None, None, None, None, "The skin round the lips.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("mouth_words", "Word at the mouth", SINGER, None, None, None, None, "The sung syllable, coming out of the mouth.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("big_word", "Big word", SINGER, None, None, None, None, "The sung syllable in big letters beside the head.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
+    p("colours", "Colours", SINGER, None, None, None, None,
+      "Chimera's own colours, or every line, word and number in shades of red (its colours become different reds).",
+      areas=["head", "roam", "body", "flat"], keys={"chimera": "Chimera's own", "red": "Reds"}),
+    p("readouts", "Readouts", SINGER, None, None, None, None,
+      "Chimera's numbers at the right: formants, note, and what the tongue, jaw, lips and soft palate do.", areas=["head", "roam"], keys={"on": "On", "off": "Off"}),
 ]
 
 SETTINGS = {"trail": TRAIL_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings

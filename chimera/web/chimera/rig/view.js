@@ -1,3 +1,6 @@
+import { vertexNormals } from "./rig.js";
+import * as THREE from "three";
+// src/rig/view.ts
 /**
 * The rig drawn as a wireframe: the mesh's own quads as glowing lines (each triangle carries its
 * corners' places in their quad, so the diagonal isn't drawn), a glow where the surface turns
@@ -10,9 +13,7 @@
 * lines (display values, as the app's): render with `renderer.outputColorSpace =
 * THREE.LinearSRGBColorSpace`.
 */
-import * as THREE from "three";
-import { vertexNormals } from "./rig.js";
-const VERT = `
+var VERT = `
 attribute vec2 q;
 attribute float heat;
 attribute vec3 tint;
@@ -33,7 +34,7 @@ void main() {
   vTone = tone;
   gl_Position = projectionMatrix * mv;
 }`;
-const FRAG = `
+var FRAG = `
 uniform vec3 uFill;
 uniform vec3 uLine;
 uniform vec3 uEdge;
@@ -73,7 +74,7 @@ void main() {
   gl_FragColor = vec4(col, uAlpha * (1.0 - 0.75 * uBack));
 }`;
 /** CHIMERA's blue: the app's #4fb6f2 for the lines, its mid blue at the silhouette (linear light) */
-export const CHIMERA_LOOK = {
+var CHIMERA_LOOK = {
 	fill: [
 		.003,
 		.008,
@@ -90,7 +91,7 @@ export const CHIMERA_LOOK = {
 		.45
 	]
 };
-export class RigView {
+var RigView = class {
 	rig;
 	group = new THREE.Group();
 	posed;
@@ -119,19 +120,17 @@ export class RigView {
 			[1, 1],
 			[0, 1]
 		];
-		for (let f = 0; f < nq; f++) {
-			[
-				0,
-				1,
-				2,
-				0,
-				2,
-				3
-			].forEach((c, j) => {
-				this.corner[6 * f + j] = rig.quads[4 * f + c];
-				QC.set(AT[j], 2 * (6 * f + j));
-			});
-		}
+		for (let f = 0; f < nq; f++) [
+			0,
+			1,
+			2,
+			0,
+			2,
+			3
+		].forEach((c, j) => {
+			this.corner[6 * f + j] = rig.quads[4 * f + c];
+			QC.set(AT[j], 2 * (6 * f + j));
+		});
 		this.geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * N), 3).setUsage(THREE.DynamicDrawUsage));
 		this.geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(3 * N), 3).setUsage(THREE.DynamicDrawUsage));
 		this.geo.setAttribute("q", new THREE.BufferAttribute(QC, 2));
@@ -181,7 +180,7 @@ export class RigView {
 		const jg = new THREE.BufferGeometry();
 		jg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * rig.B), 3));
 		this.joints = new THREE.Points(jg, new THREE.PointsMaterial({
-			color: 0xffffff,
+			color: 16777215,
 			size: 5,
 			sizeAttenuation: false,
 			depthTest: false
@@ -274,7 +273,6 @@ export class RigView {
 		}
 		gp.needsUpdate = gn.needsUpdate = true;
 		if (heat) gh.needsUpdate = true;
-		// the skeleton
 		const bp = this.bones.geometry.getAttribute("position"), jp = this.joints.geometry.getAttribute("position");
 		rig.bones.forEach((b, i) => {
 			const par = b.parent < 0 ? i : b.parent;
@@ -283,4 +281,5 @@ export class RigView {
 		});
 		bp.needsUpdate = jp.needsUpdate = true;
 	}
-}
+};
+export { CHIMERA_LOOK, RigView };

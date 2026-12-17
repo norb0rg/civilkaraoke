@@ -1,3 +1,5 @@
+import * as THREE from "three";
+// src/rig/rig.ts
 /**
 * The body rig: the mesh tools/rig/gen-body.ts makes (MakeHuman's CC0 low-poly body on MPFB2's
 * Rigify human skeleton and weights: 33 bones and 10 helpers), posed by joint angles (pose.ts)
@@ -22,8 +24,7 @@
 * Frames and units: body cm, x forward, y up, z out of the body's right side; the skeleton's rest
 * (bind) pose is the mesh's (an A pose), and every bone's transform is from rest: x' = S x + t.
 */
-import * as THREE from "three";
-export const SETTINGS = {
+var SETTINGS = {
 	upperArmTwist: .25,
 	thighTwist: .25,
 	rhythm: 1,
@@ -32,7 +33,7 @@ export const SETTINGS = {
 	swell: .1,
 	pelvis: 1
 };
-const smooth = (x) => {
+var smooth = (x) => {
 	const t = Math.max(0, Math.min(1, x));
 	return t * t * (3 - 2 * t);
 };
@@ -43,20 +44,22 @@ function pelvicRoll(flex) {
 	if (flex <= 110) return .4 * (flex - 55);
 	return 22 + .9 * (flex - 110);
 }
-const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
-const DOWN = new THREE.Vector3(0, -1, 0);
-const RAD = Math.PI / 180;
-const rot = (axis, deg) => new THREE.Quaternion().setFromAxisAngle(axis, deg * RAD);
+var X = new THREE.Vector3(1, 0, 0);
+var Y = new THREE.Vector3(0, 1, 0);
+var Z = new THREE.Vector3(0, 0, 1);
+var DOWN = new THREE.Vector3(0, -1, 0);
+var RAD = Math.PI / 180;
+var rot = (axis, deg) => new THREE.Quaternion().setFromAxisAngle(axis, deg * RAD);
 /** a right-side local turn mirrored for the left (mirroring across z: x and y components flip) */
-const mirror = (q, left) => left ? q.set(-q.x, -q.y, q.z, q.w) : q;
+var mirror = (q, left) => left ? q.set(-q.x, -q.y, q.z, q.w) : q;
 /** how the spine's and neck's bending is shared among their joints, lowest first */
-const SPINE = [
+var SPINE = [
 	"spine1",
 	"spine2",
 	"chest",
 	"upperchest"
 ];
-const SPINE_SHARE = {
+var SPINE_SHARE = {
 	flex: [
 		.32,
 		.28,
@@ -76,8 +79,8 @@ const SPINE_SHARE = {
 		.4
 	]
 };
-const NECK = ["neck", "head"];
-const NECK_SHARE = {
+var NECK = ["neck", "head"];
+var NECK_SHARE = {
 	flex: [.6, .4],
 	bend: [.65, .35],
 	twist: [.45, .55]
@@ -86,10 +89,10 @@ function jointTurn(share, j, a) {
 	return rot(Y, share.twist[j] * a.twist).multiply(rot(Z, -share.flex[j] * a.flex)).multiply(rot(X, share.bend[j] * a.bend));
 }
 /** Local turns at the base of the neck and at the head, lowest first. */
-export function neckTurns(a) {
+function neckTurns(a) {
 	return [jointTurn(NECK_SHARE, 0, a), jointTurn(NECK_SHARE, 1, a)];
 }
-export class Rig {
+var Rig = class Rig {
 	header;
 	n;
 	nq;
@@ -112,7 +115,7 @@ export class Rig {
 	quadsOf = [];
 	rim;
 	/** vertices on an open edge (the neck's rim, or a head's lips) */
-	open = new Uint8Array(0);
+	open = /* @__PURE__ */ new Uint8Array(0);
 	settings = { ...SETTINGS };
 	/** rest joint places */
 	H;
@@ -130,8 +133,7 @@ export class Rig {
 	roll = 0;
 	corCache = null;
 	constructor(buf) {
-		const dv = new DataView(buf);
-		const len = dv.getUint32(0, true);
+		const len = new DataView(buf).getUint32(0, true);
 		const header = this.header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
 		const n = this.n = header.vertices, nq = this.nq = header.quads, INF = this.INF = header.influences;
 		let o = 4 + len;
@@ -161,18 +163,16 @@ export class Rig {
 	/** each vertex's neighbours and quads, and which are on an open edge */
 	topology() {
 		const { n, nq } = this;
-		const near = Array.from({ length: n }, () => new Set());
+		const near = Array.from({ length: n }, () => /* @__PURE__ */ new Set());
 		this.quadsOf = Array.from({ length: n }, () => []);
-		const edges = new Map();
-		for (let f = 0; f < nq; f++) {
-			for (let j = 0; j < 4; j++) {
-				const a = this.quads[4 * f + j], b = this.quads[4 * f + (j + 1) % 4];
-				near[a].add(b);
-				near[b].add(a);
-				this.quadsOf[a].push(f);
-				const k = Math.min(a, b) * 1048576 + Math.max(a, b);
-				edges.set(k, (edges.get(k) ?? 0) + 1);
-			}
+		const edges = /* @__PURE__ */ new Map();
+		for (let f = 0; f < nq; f++) for (let j = 0; j < 4; j++) {
+			const a = this.quads[4 * f + j], b = this.quads[4 * f + (j + 1) % 4];
+			near[a].add(b);
+			near[b].add(a);
+			this.quadsOf[a].push(f);
+			const k = Math.min(a, b) * 1048576 + Math.max(a, b);
+			edges.set(k, (edges.get(k) ?? 0) + 1);
 		}
 		this.near = near.map((s) => [...s]);
 		this.open = new Uint8Array(n);
@@ -203,16 +203,13 @@ export class Rig {
 				SW[INF * (n0 + p) + j] = w / sum;
 			});
 		});
-		// which way round: an edge the body and the new quads share runs opposite ways in each
-		const dir = new Map();
+		const dir = /* @__PURE__ */ new Map();
 		for (let f = 0; f < this.nq; f++) for (let j = 0; j < 4; j++) dir.set(this.quads[4 * f + j] * 1048576 + this.quads[4 * f + (j + 1) % 4], 1);
 		let same = 0, opposite = 0;
-		for (let f = 0; f < quads.length; f += 4) {
-			for (let j = 0; j < 4; j++) {
-				const a = quads[f + j], b = quads[f + (j + 1) % 4];
-				if (dir.has(a * 1048576 + b)) same++;
-				if (dir.has(b * 1048576 + a)) opposite++;
-			}
+		for (let f = 0; f < quads.length; f += 4) for (let j = 0; j < 4; j++) {
+			const a = quads[f + j], b = quads[f + (j + 1) % 4];
+			if (dir.has(a * 1048576 + b)) same++;
+			if (dir.has(b * 1048576 + a)) opposite++;
 		}
 		const Q = Uint32Array.from(quads);
 		if (same > opposite) for (let f = 0; f < Q.length; f += 4) [Q[f + 1], Q[f + 3]] = [Q[f + 3], Q[f + 1]];
@@ -239,10 +236,9 @@ export class Rig {
 	}
 	bone(name) {
 		const i = this.idx[name];
-		if (i === undefined) throw new Error(`no bone ${name}`);
+		if (i === void 0) throw new Error(`no bone ${name}`);
 		return i;
 	}
-	// ------------------------------------------------------------------ neutral
 	/**
 	* The turn that takes each bone from the mesh's rest (an A pose: arms out and down at about
 	* 40°, elbows a little bent, legs a little apart) to anatomical zero: each arm straight down,
@@ -265,8 +261,8 @@ export class Rig {
 			N[b("forearm2")].copy(qf);
 			const hand = pt(`finger3-1.${side}`).sub(wr).normalize().applyQuaternion(qf);
 			N[b("hand")].copy(new THREE.Quaternion().setFromUnitVectors(hand, DOWN).multiply(qf));
-			const hip = h(`thigh.${side}`), ankle = h(`foot.${side}`);
-			const v = ankle.clone().sub(hip);
+			const hip = h(`thigh.${side}`);
+			const v = h(`foot.${side}`).clone().sub(hip);
 			v.x = 0;
 			const ql = new THREE.Quaternion().setFromUnitVectors(v.normalize(), DOWN);
 			for (const name of [
@@ -278,17 +274,11 @@ export class Rig {
 		}
 		return N;
 	}
-	// ------------------------------------------------------------------ pose
 	/** Pose the skeleton: every bone's S, P and t from the pose's angles. */
 	pose(p) {
 		const L = this.bones.map(() => new THREE.Quaternion());
 		const set = (name, q) => L[this.bone(name)].copy(q);
 		const S = this.settings;
-		// The whole body; and the pelvis rolled back as the thighs come up (the lumbopelvic rhythm:
-		// past about 55° of hip flexion the pelvis takes a share of each further degree, and past the
-		// hip's own limit nearly all of it; it tips forward a little as a thigh goes back). The lower
-		// back bends forward as much, so the chest stays where the spine's sliders put it, and the
-		// thighs are measured from the trunk, so they stay where theirs do.
 		this.roll = S.pelvis * (pelvicRoll(p.legs.R.flex) + pelvicRoll(p.legs.L.flex)) / 2;
 		set("hips", rot(Y, p.body.turn).multiply(rot(Z, -p.body.tip)).multiply(rot(X, p.body.lean)).multiply(rot(Z, this.roll)));
 		SPINE.forEach((name, j) => set(name, jointTurn(SPINE_SHARE, j, p.spine)));
@@ -301,7 +291,6 @@ export class Rig {
 			this.arm(p.arms[side], left, b, set, S);
 			this.leg(p.legs[side], left, b, set, S, this.roll);
 		}
-		// chained: each bone's world turn from neutral
 		for (let i = 0; i < this.B; i++) {
 			const par = this.bones[i].parent;
 			if (par < 0) this.W[i].copy(L[i]);
@@ -323,11 +312,7 @@ export class Rig {
 			else this.P[i].copy(this.H[i]).sub(this.H[par]).applyQuaternion(this.S[par]).add(this.P[par]);
 			this.S[i].copy(this.W[i]).multiply(this.N[i]);
 		}
-		// helpers: each turns part of the way from one neighbour's turn to the other's, about the
-		// joint between them; the elbow's and knee's swell as they bend
 		const S = this.settings;
-		// the bend (degrees) at a hinge between two bones that hang down at anatomical zero, in the
-		// hinge's plane: the elbow's forward, the knee's back (negative: straightened past straight)
 		const bend = (a, c, forward) => {
 			const v = DOWN.clone().applyQuaternion(this.W[this.bone(c)]).applyQuaternion(this.W[this.bone(a)].clone().invert());
 			return Math.atan2(forward * v.x, -v.y) / RAD;
@@ -350,12 +335,6 @@ export class Rig {
 		this.sc[i] = swell;
 	}
 	arm(a, left, b, set, S) {
-		// The shoulder girdle: what the pose asks, and what the arm's rise brings on its own (the
-		// scapulohumeral rhythm, as measured in living shoulders: Ludewig 2009). Past the first 30°
-		// the collarbone's outer end rises, but only some 10° by the time the arm is straight up (a
-		// shrug reads as wrong); it comes forward as the arm reaches forward or across, and goes back
-		// as the arm goes overhead. The arm also turns outward as it rises out to the side past 90°,
-		// as an arm must to get there.
 		const sn = Math.sin(a.plane * RAD), cs = Math.cos(a.plane * RAD);
 		const up = smooth((a.raise - 30) / 150), level = Math.sin(Math.min(180, a.raise) * Math.PI / 180);
 		const across = Math.max(0, sn) + Math.max(0, (a.plane - 90) / 90);
@@ -363,17 +342,13 @@ export class Rig {
 		const reach = a.reach + S.rhythm * (14 * across * level - 12 * up);
 		const turnOut = S.rhythm * 40 * smooth((a.raise - 90) / 90) * cs * cs;
 		const clav = rot(Y, reach).multiply(rot(X, -shrug));
-		// the arm's direction and turn in the chest's frame: raised `raise` about the horizontal axis
-		// square to its plane (the "globe": plane of elevation, elevation, axial rotation)
-		const axis = new THREE.Vector3(-Math.cos(a.plane * RAD), 0, Math.sin(a.plane * RAD));
-		const globe = rot(axis, a.raise);
+		const globe = rot(new THREE.Vector3(-Math.cos(a.plane * RAD), 0, Math.sin(a.plane * RAD)), a.raise);
 		const gh = clav.clone().invert().multiply(globe);
 		const k = S.upperArmTwist;
 		set(b("clavicle"), mirror(clav, left));
 		const rotate = a.rotate + turnOut;
 		set(b("upperarm"), mirror(gh.multiply(rot(DOWN, k * rotate)), left));
 		set(b("upperarm2"), mirror(rot(DOWN, (1 - k) * rotate), left));
-		// the elbow a hinge; the forearm's turn shared out along it: a quarter, three quarters, all
 		set(b("forearm"), mirror(rot(Z, a.elbow).multiply(rot(Y, .25 * a.turn)), left));
 		set(b("forearm2"), mirror(rot(Y, .5 * a.turn), left));
 		set(b("hand"), mirror(rot(Y, .25 * a.turn).multiply(rot(Z, a.deviate)).multiply(rot(X, a.wrist)), left));
@@ -386,7 +361,6 @@ export class Rig {
 		set(b("foot"), mirror(rot(Z, l.ankle).multiply(rot(X, l.invert)), left));
 		set(b("toes"), mirror(rot(Z, l.toes), left));
 	}
-	// ------------------------------------------------------------------ skinning
 	/** Each vertex's centre of rotation (Le & Hodgins 2016), from the weights (worked out once). */
 	cor() {
 		return this.corCache ??= centresOfRotation(this);
@@ -400,23 +374,22 @@ export class Rig {
 		const { n, INF, rest, skinIndex: SI, skinWeight: SW, S, t } = this;
 		const sc = this.sc;
 		const m = this.bones.map((_, i) => new THREE.Matrix4().compose(t[i], S[i], new THREE.Vector3(sc[i], sc[i], sc[i])).elements);
-		if (method === "lbs") {
-			for (let i = 0; i < n; i++) {
-				const x = rest[3 * i], y = rest[3 * i + 1], z = rest[3 * i + 2];
-				let ox = 0, oy = 0, oz = 0;
-				for (let j = 0; j < INF; j++) {
-					const w = SW[INF * i + j];
-					if (!w) continue;
-					const e = m[SI[INF * i + j]];
-					ox += w * (e[0] * x + e[4] * y + e[8] * z + e[12]);
-					oy += w * (e[1] * x + e[5] * y + e[9] * z + e[13]);
-					oz += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
-				}
-				out[3 * i] = ox;
-				out[3 * i + 1] = oy;
-				out[3 * i + 2] = oz;
+		if (method === "lbs") for (let i = 0; i < n; i++) {
+			const x = rest[3 * i], y = rest[3 * i + 1], z = rest[3 * i + 2];
+			let ox = 0, oy = 0, oz = 0;
+			for (let j = 0; j < INF; j++) {
+				const w = SW[INF * i + j];
+				if (!w) continue;
+				const e = m[SI[INF * i + j]];
+				ox += w * (e[0] * x + e[4] * y + e[8] * z + e[12]);
+				oy += w * (e[1] * x + e[5] * y + e[9] * z + e[13]);
+				oz += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
 			}
-		} else {
+			out[3 * i] = ox;
+			out[3 * i + 1] = oy;
+			out[3 * i + 2] = oz;
+		}
+		else {
 			const C = this.cor();
 			const q = new THREE.Quaternion(), v = new THREE.Vector3();
 			for (let i = 0; i < n; i++) {
@@ -446,14 +419,13 @@ export class Rig {
 			}
 		}
 	}
-}
+};
 /** area-weighted vertex normals of the mesh at P */
-export function vertexNormals(rig, P, out = new Float32Array(3 * rig.n)) {
+function vertexNormals(rig, P, out = new Float32Array(3 * rig.n)) {
 	out.fill(0);
 	const Q = rig.quads;
 	for (let f = 0; f < rig.nq; f++) {
 		const a = 3 * Q[4 * f], b = 3 * Q[4 * f + 1], c = 3 * Q[4 * f + 2], d = 3 * Q[4 * f + 3];
-		// the diagonals' cross product: twice the quad's area along its normal
 		const ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2];
 		const vx = P[d] - P[b], vy = P[d + 1] - P[b + 1], vz = P[d + 2] - P[b + 2];
 		const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -484,36 +456,31 @@ export function vertexNormals(rig, P, out = new Float32Array(3 * rig.n)) {
 * Only bone pairs both present matter, so each vertex visits just the triangles that share a
 * pair of its bones. A vertex no triangle is like (one bone) keeps itself: it moves rigidly.
 */
-export function centresOfRotation(rig, sigma = .1) {
+function centresOfRotation(rig, sigma = .1) {
 	const { n, nq, INF, B, rest: P, skinIndex: SI, skinWeight: SW, quads: Q } = rig;
 	const s2 = sigma * sigma;
-	// triangles (each quad as two), their areas, centroids and dense weights
 	const T = 2 * nq;
 	const area = new Float32Array(T), cen = new Float32Array(3 * T), TW = new Float32Array(T * B);
 	const dense = (v, into, at, f) => {
 		for (let j = 0; j < INF; j++) into[at + SI[INF * v + j]] += f * SW[INF * v + j];
 	};
-	for (let f = 0; f < nq; f++) {
-		const tris = [[
-			Q[4 * f],
-			Q[4 * f + 1],
-			Q[4 * f + 2]
-		], [
-			Q[4 * f],
-			Q[4 * f + 2],
-			Q[4 * f + 3]
-		]];
-		tris.forEach((tri, h) => {
-			const t = 2 * f + h, [a, b, c] = tri;
-			const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
-			const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
-			area[t] = .5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-			for (let k = 0; k < 3; k++) cen[3 * t + k] = (P[3 * a + k] + P[3 * b + k] + P[3 * c + k]) / 3;
-			for (const v of tri) dense(v, TW, t * B, 1 / 3);
-		});
-	}
-	// for each pair of bones, the triangles that have both
-	const pairs = new Map();
+	for (let f = 0; f < nq; f++) [[
+		Q[4 * f],
+		Q[4 * f + 1],
+		Q[4 * f + 2]
+	], [
+		Q[4 * f],
+		Q[4 * f + 2],
+		Q[4 * f + 3]
+	]].forEach((tri, h) => {
+		const t = 2 * f + h, [a, b, c] = tri;
+		const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+		const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
+		area[t] = .5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+		for (let k = 0; k < 3; k++) cen[3 * t + k] = (P[3 * a + k] + P[3 * b + k] + P[3 * c + k]) / 3;
+		for (const v of tri) dense(v, TW, t * B, 1 / 3);
+	});
+	const pairs = /* @__PURE__ */ new Map();
 	for (let t = 0; t < T; t++) {
 		const bs = [];
 		for (let b = 0; b < B; b++) if (TW[t * B + b] > 1e-6) bs.push(b);
@@ -559,3 +526,4 @@ export function centresOfRotation(rig, sigma = .1) {
 	}
 	return C;
 }
+export { Rig, SETTINGS, centresOfRotation, neckTurns, vertexNormals };

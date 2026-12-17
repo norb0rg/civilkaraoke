@@ -42,7 +42,9 @@ VIDEO_FILE = os.path.join(RUN, "stage.video")    # a file (….hevc) or rtsp://�
 LAYER_FILE = os.path.join(RUN, "stage.layer")    # rtsp://… of the effect, or missing: nothing on top
 LAYOUT_FILE = os.path.join(RUN, "stage.layout")  # "full" (default) or "camera"
 CHIMERA_FILE = os.path.join(RUN, "stage.chimera")  # rtsp://… of Chimera (drawn on black) while a Source video plays, or missing
-CONTROL = os.path.join(RUN, "source.control")    # pause, play or restart a saved video (vis source pause|play|restart)
+CONTROL = os.path.join(RUN, "source.control")
+STILL = os.path.join(RUN, "stage.still.png")        # the last picture, frozen on top while the show is built anew
+HOLD = 2.0                                       # seconds    # pause, play or restart a saved video (vis source pause|play|restart)
 WIDTH, HEIGHT = 1280, 800                        # the projector's own picture
 CAMERA = (round(HEIGHT * 4 / 3), HEIGHT)         # the camera layer: 4:3 (NTSC pixels are not square), the full height
 UNPACK = open(os.path.join(HERE, "unpack.frag")).read()
@@ -112,6 +114,8 @@ class Layer:
 
     def __init__(self, stage, name="layer"):
         self.stage, self.name, self.pipe, self.what, self.caps, self.retry = stage, name, None, "", None, 0
+        self.pad = "sink_1" if name == "layer" else "sink_2"   # its input on the mixer
+        self.shown = False
 
     def set(self, what):
         if what == self.what and (self.pipe or time.monotonic() < self.retry):
@@ -136,6 +140,16 @@ class Layer:
             self.pipe.set_state(Gst.State.NULL)
             self.pipe = None
         self.what, self.caps = "", None
+        self.show_it(False)                        # the mixer would keep showing the last picture it got
+
+    def show_it(self, on):
+        """Make the mixer's input for this layer visible or not (alpha 1 or 0)."""
+        self.shown = on
+        mixer = self.stage.show.get_by_name("mix") if self.stage.show is not None else None
+        pad = mixer.get_static_pad(self.pad) if mixer is not None else None
+        if pad is not None:
+            pad.set_property("alpha", 1.0 if on else 0.0)
+        return False
 
     def sample(self, sink):
         sample = sink.emit("pull-sample")
@@ -148,6 +162,9 @@ class Layer:
             src.set_property("caps", caps)
             if self.name == "layer":
                 GLib.idle_add(self.stage.layer_caps, caps)
+        if not self.shown:
+            self.shown = True
+            GLib.idle_add(self.show_it, True)
         buf = sample.get_buffer().copy()
         buf.pts = buf.dts = Gst.CLOCK_TIME_NONE          # the show stamps it as it arrives (live)
         src.emit("push-buffer", buf)
@@ -170,13 +187,39 @@ class Stage:
     def __init__(self):
         self.show, self.video, self.layout, self.layer_src, self.chimera_src, self.retry = None, None, None, None, None, 0
         self.layer, self.chimera = Layer(self), Layer(self, "chimera")
+        # A black full-screen window that stays behind the show: when the show is built anew (another video, layout or
+        # restart) its window closes and opens again, and the desktop would flash in between. One picture a second.
+        # It shows the last picture of the show (a screenshot taken just before), so the switch looks like a short pause.
+        self.backstop = Gst.parse_launch("appsrc name=still format=time ! videoconvert ! glimagesink sync=false force-aspect-ratio=false")
+        self.still = self.backstop.get_by_name("still")
+        self.backstop.set_state(Gst.State.PLAYING)
+        self.hold(black=True)
         self.blocked, self.paused_at, self.control_seen = None, 0, 0.0
         GLib.timeout_add(1000, self.follow)
         GLib.timeout_add(200, self.follow_control)
         self.follow()
 
+    def hold(self, black=False):
+        """black: the window behind the show is black. Otherwise: the picture as it is now, frozen in a window on top
+        (hold.py) for HOLD seconds, while the show is built anew under it; returns when that is on screen."""
+        if black:
+            self.still.set_property("caps", Gst.Caps.from_string(f"video/x-raw,format=RGB,width={WIDTH},height={HEIGHT},framerate=0/1"))
+            self.still.emit("push-buffer", Gst.Buffer.new_wrapped(bytes(WIDTH * HEIGHT * 3)))
+            return
+        try:
+            subprocess.run(["grim", "-t", "png", "-l", "0", STILL], timeout=2, check=True)
+            held = subprocess.Popen([sys.executable, os.path.join(HERE, "hold.py"), STILL, str(HOLD)], stdout=subprocess.PIPE, text=True)
+            ready = GLib.get_monotonic_time() + 1_500_000
+            os.set_blocking(held.stdout.fileno(), False)
+            while GLib.get_monotonic_time() < ready and "ready" not in (held.stdout.readline() or ""):
+                time.sleep(0.02)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"hold: {e}", flush=True)
+
     def build(self, video, layout):
         """The show with this video (or none: black under the layer), in this layout."""
+        if self.show is not None:
+            self.hold()
         self.stop_show()
         width, height, rate = probe(video) if video else (16, 9, "30/1")
         (cw, ch), (vx, vy, vw, vh), (lx, ly, lw, lh) = geometry(layout, (width, height))
@@ -200,6 +243,8 @@ class Stage:
         self.show.get_by_name("glow").set_property("fragment", GLOW)
         self.layer_src, self.layer.caps = self.show.get_by_name("layer"), None
         self.chimera_src, self.chimera.caps = self.show.get_by_name("chimera"), None
+        for one in (self.layer, self.chimera):           # hidden until its first new picture arrives in this show
+            one.show_it(False)
         self.frames, self.counted = 0, time.monotonic()
         self.show.get_by_name("mix").get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, self.count)
         bus = self.show.get_bus()
