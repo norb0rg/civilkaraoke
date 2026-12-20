@@ -51,6 +51,8 @@
   #only.reds { filter: url(#reds); }                 /* Colours: Reds (the filter is at the start of body) */
   #count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; font: 700 28vh/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 4vh #000; pointer-events: none; }
   #count[hidden] { display: none; }
+  #keys { position: absolute; z-index: 4; right: 1.5%; bottom: 2%; width: 30%; height: 30%; pointer-events: none; display: none; }   /* Live: the keys and the falling notes, small in the corner as in the Voice lab */
+  #stage.keyed #keys { display: block; }
   #only.roam { inset: 0; width: 100%; height: 100%; }   /* the roaming head goes all over the picture, behind the words */
   #lines { --line: .5; cursor: pointer; position: absolute; z-index: 3; height: 100%; top: 0; left: 50%; translate: -39%; width: min(56cqw, 100cqh); /* most lines fill three quarters of it: this puts those in the middle */ box-sizing: content-box; padding-right: 28px;
     mask-image: linear-gradient(#0000, #000 16%, #000 84%, #0000); }
@@ -114,7 +116,7 @@
     <section id="s-fx" hidden><h2>Head <button id="fx-reset" class="small">Defaults</button></h2><div id="fx"></div></section>
   </div>
   <div id="stage"><div id="count" hidden aria-live="polite"></div><video id="under" muted playsinline hidden></video><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="shade"></div><div id="only" role="img" aria-label="Chimera's singing head"><canvas id="flat"></canvas><canvas id="deep"></canvas><canvas id="words"></canvas></div>
-    <canvas id="lines" role="img" aria-label="The lyrics and chords; each word fills with colour as it is sung"></canvas><button id="full" title="F">Full screen</button></div>
+    <canvas id="lines" role="img" aria-label="The lyrics and chords; each word fills with colour as it is sung"></canvas><canvas id="keys" role="img" aria-label="Live: the keys, and the song's notes falling onto the key to play"></canvas><button id="full" title="F">Full screen</button></div>
   <div class="screen" id="p-head"><canvas id="head" role="img" aria-label="Chimera's head from the side: how the tongue, jaw, lips and throat move while it sings"></canvas></div>
   <div class="screen" id="p-lyrics"><h2>Lyrics <button id="again" disabled>From the start</button></h2><div id="text"></div></div>
   <div id="p-live"><canvas id="live-head" role="img" aria-label="Chimera's head, moving as it sings live"></canvas></div>
@@ -212,6 +214,8 @@ function next(i) {                                  // dashed green: the syllabl
 }
 (function tick() {
   requestAnimationFrame(tick); if (!song) return;
+  const m = liveNow();
+  if (m) { time = m.time() - (info.trackStart[set.song] ?? song.trackStart ?? 0) + ahead(); m.drawKeys($("keys"), ahead()); return; }
   time = playing ? sound.c.currentTime - (sound.c.outputLatency || 0) - playing.t0 : null;
   if (playing) { const left = playing.go - sound.c.currentTime, n = String(Math.ceil(left)); $("count").hidden = left <= 0; if (left > 0) { if ($("count").textContent !== n) $("count").textContent = n; time = Math.max(time, playing.at); } }
   const beat = time / sec();
@@ -222,7 +226,7 @@ function next(i) {                                  // dashed green: the syllabl
   const p = syllables[at < 0 ? Math.max(0, i) : at].p, box = $("text");
   if (p !== line) { line = p; box.scrollTo({top: p.offsetTop - box.clientHeight / 2 + p.offsetHeight / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
 })();
-const behind = background($("va"), $("vb")), lines = text($("lines"), () => ({t: playing ? time : held}), s => $("play").disabled || play(Math.max(0, s - .4)));
+const behind = background($("va"), $("vb")), lines = text($("lines"), () => ({t: liveNow() || playing ? time : held}), s => $("play").disabled || play(Math.max(0, s - .4)));
 let deep = null;
 let liveView = null;
 function look() {                                   // the video view, or Chimera's own boxes
@@ -234,10 +238,11 @@ function look() {                                   // the video view, or Chimer
   for (const b of $("looks").children) b.setAttribute("aria-checked", b.dataset.v === set.look);
   for (const r of $("fx").children) r.hidden = !r.dataset.areas.split(" ").includes(set.look); $("s-fx").hidden = ![...$("fx").children].some(r => !r.hidden);
   $("only").className = set.look; tint(); $("flat").hidden = set.look !== "flat"; $("deep").hidden = $("words").hidden = set.look === "flat";
-  if (view && set.look !== "flat" && set.view === "video") deep ??= import("/karaoke/chimera-3d.js").then(m => m.figure($("deep"), $("words"), () => ({...now(), look: set.look, beat: playing ? time / sec() : null}))).catch(e => { console.error(e); say("The 3D singer could not be opened here.", true); });
+  if (view && set.look !== "flat" && set.view === "video") deep ??= import("/karaoke/chimera-3d.js").then(m => m.figure($("deep"), $("words"), () => ({...now(), look: set.look, beat: liveNow() || playing ? time / sec() : null}))).catch(e => { console.error(e); say("The 3D singer could not be opened here.", true); });
 }
 const tint = () => $("only").classList.toggle("reds", set.fx?.colours === "red");
-const now = () => ({fx: set.fx, voice: set.voice, ring: !!set.ring, tele: moves, t: time, from: 0, syllable: at < 0 || !playing ? null : {key: at, text: syllables[at].text.replace(/[^\p{L}\p{N}'’]/gu, "")}});
+const now = () => liveNow() ? (liveAt ? (f => ({fx: set.fx, voice: set.voice, ring: false, tele: f ? remoteTele : null, t: f ? 0 : null, from: 0, syllable: f?.syl ?? null}))(teleNow())
+  : {fx: set.fx, voice: set.voice, ring: false, tele: liveMod.tele(), t: liveMod.tele() ? 0 : null, from: 0, syllable: liveMod.syllable()}) : ({fx: set.fx, voice: set.voice, ring: !!set.ring, tele: moves, t: time, from: 0, syllable: at < 0 || !playing ? null : {key: at, text: syllables[at].text.replace(/[^\p{L}\p{N}'’]/gu, "")}});
 
 $("play").onclick = $("again").onclick = () => play(); $("stop").onclick = () => { loading++; halt(); state(); };
 const full = () => document.fullscreenElement ? document.exitFullscreen() : $("stage").requestFullscreen().catch(() => {});
@@ -287,6 +292,63 @@ async function watch(path) {
   await pc.setRemoteDescription({type: "answer", sdp: await r.text()});
   return pc;
 }
+// The Chimera box's Live option: the Voice lab's play-along, played on the APC plugged into the Pi; the voice is made here, as it
+// is played (web/lab-layer, built from voice-lab/overlay/src/layer/). The keys and the falling notes are drawn under the lyrics;
+// the picture reaches the projector DELAY later than the sound, so lyrics and notes are drawn that much ahead.
+let live = null, liveMod = null, liveOn = false, liveSong = null, liveAt = null;
+const liveNow = () => liveOn ? liveMod : null, ahead = () => (set.delay || 0) / 1000;
+async function liveStep(now) {
+  live ??= import("/karaoke/lab-layer/live.js").then(m => m.startLive());
+  const m = liveMod = await live, pc = true;   // the voice is always made on the PC (Visuals page); the Pi only draws
+  pcLive = now.live ?? null;
+  if (!liveOn) { loading++; halt(); held = null; liveOn = true; $("stage").classList.add("keyed"); }
+  if (liveAt !== pc) {                              // who makes the voice: this page (Pi) or the Visuals page (PC)
+    liveAt = pc;
+    if (pc) { m.sleep(); m.follow(pcTime, () => pcLive?.held ?? []); m.watchKeys(true); } else { m.follow(null); m.watchKeys(false); await m.wake(); }
+  }
+  if (liveSong !== set.song) { liveSong = set.song; await m.setSong(set.song); }
+  if (!pc) { m.setVoice(set.voice); m.setLevels(set.mute ? 0 : set["pc-voice"], set.with && !set.mute ? set["pc-music"] : null); }
+  else m.setVoice(set.voice);                       // the keys shown start where that voice's keys start
+  const st = pc ? {bad: false} : m.status(); if (st.bad) say(st.text, true); else if ($("say").className) say("");
+  return m;
+}
+function liveOff() { liveOn = false; liveAt = null; $("stage").classList.remove("keyed"); liveMod?.sleep(); liveMod?.watchKeys(false); liveMod?.follow(null); }
+// Live: the Visuals page on the PC makes the voice (as the Voice lab); this page only draws, by
+// the time of the PC's backing track (it reports it through the dashboard, stamped with the Pi's clock, about 4 times a second)
+let pcLive = null, pcEst = null;
+// how the voice moves, from the PC: frames fetched ten times a second and shown at their own pace, a little later (to stay smooth)
+const teleIn = {n: 0, queue: [], off: null, offs: [], now: null};
+async function teleFetch() {
+  if (!liveAt) { teleIn.queue = []; teleIn.now = null; return; }
+  try {
+    const r = await getJson(api + "tele?since=" + teleIn.n), here = performance.now();
+    if (r.n < teleIn.n) teleIn.n = 0;                 // the dashboard restarted
+    for (const f of r.frames) {
+      teleIn.n = Math.max(teleIn.n, f.n); if (!f.f) { teleIn.queue.push({at: f.t, f: null}); continue; }
+      const t = f.f.msg.t; for (const k of ["artic", "phAreas", "orAreas", "pressureRms", "flow"]) if (Array.isArray(t[k])) t[k] = Float32Array.from(t[k]);
+      t.glottalArea = new Float32Array(0); t.glottalFlow = new Float32Array(0);
+      teleIn.queue.push({at: f.t, f: f.f});
+      teleIn.offs.push(here - f.t); if (teleIn.offs.length > 90) teleIn.offs.shift();
+    }
+    teleIn.off = Math.min(...teleIn.offs) + 150;      // the quickest arrival, plus room for the slower ones
+  } catch {}
+}
+setInterval(teleFetch, 100);
+function teleNow() {                                  // the frame due now
+  if (teleIn.off === null) return null;
+  const due = performance.now() - teleIn.off;
+  while (teleIn.queue.length && teleIn.queue[0].at <= due) teleIn.now = teleIn.queue.shift().f;
+  return teleIn.now;
+}
+const remoteTele = {message: () => teleIn.now?.msg, indexAt: () => 0};
+function pcTime() {
+  const L = pcLive; if (!L) return 0;
+  if (!L.playing) { pcEst = null; return L.t; }
+  const t = L.t + (Date.now() - L.at) / 1000, p = performance.now();
+  if (pcEst) { const mine = pcEst.t + (p - pcEst.p) / 1000; if (Math.abs(mine - t) < .08) return mine; }     // small jitter: keep running smoothly
+  pcEst = {t, p}; return t;
+}
+
 // What it sings is decided by stream.py; here that is followed, and told what happens
 async function follow() {
   while (pipe?.connectionState !== "connected") { try { pipe?.close(); await send(); } catch (e) { console.error(e); } await new Promise(r => setTimeout(r, 1000)); }
@@ -298,6 +360,14 @@ async function follow() {
     if (back) behind.set(set.back && "/karaoke/video/" + encodeURIComponent(set.back));
     below(set.below || "");
     if (other) { held = null; await choose(); }
+    if (set.mode === "live") {                      // played live: Play, Pause and Restart move the backing track
+      const m = await liveStep(now);
+      if (liveAt) { if (now.playing && now.live?.ended) ended = true; turn = now.turn; return; }   // the PC follows Play/Pause itself
+      if (now.playing && m.ended()) ended = true;
+      if (turn !== now.turn) { turn = now.turn; if (now.playing) m.play(now.from !== "held"); else if (now.paused) m.pause(); else m.stop(); }
+      return;
+    }
+    if (liveOn) liveOff();
     if (turn !== now.turn) {                        // paused: the text and the singer stay where they were
       turn = now.turn;
       if (now.playing) { const from = now.from === "held" && held !== null ? held : 0; await play(from); if (playing) held = null; }

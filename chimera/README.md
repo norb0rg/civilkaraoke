@@ -91,3 +91,14 @@ the fold-left settings menu) and `voice-app/edits.py` (the few lines changed in 
 (needs Bun in `~/.bun` and Rust with the wasm32 target) makes `web/voice/` and, in a second build from the same copy
 (`overlay/vite.parts.config.ts`), `web/chimera/`: the pieces the Chimera tab, its box and the projector import. Live sound needs a secure page (Edge flag, see
 `~/Documents/Markdown/CHIMERA-APP.md`).
+
+## Live option of the Chimera box (2026-12-20)
+Mode "Live" in the Chimera box (`vis singer mode=live`): the Voice lab's play-along. The **Visuals page on the PC makes the voice**
+(user's choice, after the Pi couldn't keep up making it itself), with the lab's own song.ts, singing edits and vis.ts, bundled by
+`voice-lab/build.sh` into `web/lab-layer/` from `voice-lab/overlay/src/layer/`. The APC works plugged into the Pi or the PC. The page
+follows the box's Play/Pause/Restart and posts its backing track's time (and the keys held) to `/karaoke/api/show` ("live"); the Singer
+page on the Pi only draws: the scrolling lyrics and the head as before, plus small keys with falling notes in the bottom-right corner,
+drawn DELAY ahead so a note lands when it is heard. The head follows the PC's voice: the page sends the engine's telemetry and the
+sung syllable about 30 times a second to `/karaoke/api/tele`, and the Pi plays them back about 0.15 s later. "Sound from" and Ring are
+not used in Live. The Pi-made voice is still in core.ts (follow(null) + wake()) but not reachable from the box. What was done and how
+to undo it: `docs/2026-12-20-chimera-live.md`.

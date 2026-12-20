@@ -25,7 +25,7 @@
 #                            the effect below changes. "on" loads the song and shows its text; play = sing, or go on after a pause;
 #                            restart = from the start. name=value alone changes it while it is on:
 #                            song=agony voice=male|female|child ring=off|on view=head|body|flat back=visuals|none|<file in ~/Videos>
-#                            output=pi|pc singer=100 music=on|off music_level=50 delay=540
+#                            mode=song|live output=pi|pc singer=100 music=on|off music_level=50 delay=540
 #   vis karaoke on|off [tempo=100] [intro=35] [lead=0.5]
 #                            lyrics + click track on whatever is running, without restarting it
 #                            (the song starts from the beginning; lead = s the lyrics run ahead of the sound)

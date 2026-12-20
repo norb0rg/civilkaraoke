@@ -179,6 +179,12 @@ BLOCKED_PARAMS = [
 SETS = {"body-swap": {"My default": {"where": "inside", "normal": "50", "glide": "0", "shift": "30", "layers": "1", "layer_size": "55", "back": "3"}}}
 
 SINGER_PARAMS = [
+    p("mode", "Mode", SINGER, None, None, None, None,
+      "Song: Chimera sings the whole song by itself. Live: you sing it on the APC Key 25 plugged into the Pi, as in the Voice lab. "
+      "Play starts the backing track; each key sings the words due at that moment, at that key's pitch; hold a key to sing the words "
+      "that follow. This page on the computer makes the voice, exactly as the Voice lab (keep it open; click on it once so it may sound); "
+      "the APC can be plugged into the Pi or into this computer. The projector adds small keys with the falling notes in the bottom-right corner.",
+      keys={"song": "Song", "live": "Live"}),
     p("song", "Song", SINGER, None, None, None, None, "What Chimera sings. Another song starts from the beginning.", choices=singer.choices),
     p("view", "Chimera", SINGER, None, None, None, None, "What you see of Chimera: the head in 3D (still, or roaming slowly round the picture), the whole body in 3D, or the head from the side.",
       keys={"head": "3D head", "roam": "Roaming head", "body": "3D body", "flat": "Side view"}),
@@ -187,13 +193,15 @@ SINGER_PARAMS = [
     p("ring", "Ring", SINGER, None, None, None, None, "The singer's ring: a narrowed throat gives a piercing, operatic tone. Changing it starts the song again.",
       keys={"off": "Off", "on": "On"}),
     p("output", "Sound from", SINGER, None, None, None, None,
-      "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open.",
+      "Pi: from the projector, or whatever is connected to the Pi. This computer: this page plays it, in step with the projector; keep it open. "
+      "Not used in Live: there this page always makes the voice.",
       keys={"pi": "Pi", "pc": "This computer"}),
     p("singer", "Chimera volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud Chimera sings."),
     p("music", "Backing track", SINGER, None, None, None, None, "The music of the song with it.", keys={"on": "On", "off": "Off"}),
     p("music_level", "Backing volume (%)", SINGER, 0, 150, 5, (0, 150, 5), "How loud the backing track is."),
     p("delay", "Sound delay (ms)", SINGER, 0, 2000, 10, (0, 1000, 10),
       "How long the sound waits for the picture on the projector. Higher if the mouth comes after the sound, lower if it comes before. "
+      "Live: the sound doesn't wait; the lyrics and falling notes are drawn this much ahead instead, so the notes land when you hear that moment. "
       "A Bluetooth speaker adds its own delay, so it needs a lower value."),    # How the 3D head looks and moves: only shown (and on the Chimera tab) for the looks in areas
     p("size", "Size (%)", SINGER, 20, 400, 5, (30, 300, 5), "How big the head is: 100 is the height of the picture.", areas=["roam"]),
     p("wander", "Wander (%)", SINGER, 0, 400, 5, (0, 250, 5), "How far it wanders round the picture. 0 keeps it in the middle.", areas=["roam"]),

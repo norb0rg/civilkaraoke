@@ -37,6 +37,7 @@ DEFAULTS = SimpleNamespace(
     VOICE="male",        # "male", "female" or "child"
     RING="off",          # "on" = the singer's ring, a piercing, operatic tone
     VIEW="head",         # "head", "roam" (the head wandering round) or "body" in 3D, or "flat": the head from the side
+    MODE="song",         # "song": Chimera sings the song by itself; "live": played on the APC as in the Voice lab (web/lab-layer)
     OUTPUT="pi",         # where the sound is: "pi", or "pc" = the dashboard in a browser plays it (web/singer-sound.js)
     SINGER=100,          # how loud Chimera is, in %
     MUSIC="on",          # the backing track of the song
@@ -84,7 +85,7 @@ def choices():
     titles = {}
     for path in sorted(song.SONGS.glob("*.song")):
         titles[path.stem] = next((line[6:].strip() for line in path.read_text().splitlines() if line.startswith("title:")), path.stem)
-    return {"SONG": titles, "VOICE": {v: label for v, (label, _) in sing.VOICES.items()}, "RING": {"off": "Off", "on": "On"},
+    return {"MODE": {"song": "Song", "live": "Live"}, "SONG": titles, "VOICE": {v: label for v, (label, _) in sing.VOICES.items()}, "RING": {"off": "Off", "on": "On"},
             "VIEW": {"head": "3D head", "roam": "Roaming head", "body": "3D body", "flat": "Side view"}, "OUTPUT": {"pi": "Pi", "pc": "This computer"}, "MUSIC": {"on": "On", "off": "Off"},
             "COLOURS": {"chimera": "Chimera's own", "red": "Reds"}, **{k: {"on": "On", "off": "Off"} for k in ON_OFF}}
 
@@ -116,10 +117,11 @@ def post(body):
 def tell(s, mute, vhs, below, do=None):
     """Give the page its settings (through the dashboard). below: the stream of the visuals under the singer."""
     silent = mute or s.OUTPUT == "pc"
-    return post({"set": {"song": s.SONG, "voice": s.VOICE, "ring": "+ring" if s.RING == "on" else "", "look": s.VIEW, "back": "",
+    live = s.MODE == "live"           # played on the APC: the page makes the voice and sends it where OUTPUT says (no held-back sound)
+    return post({"set": {"mode": s.MODE, "output": s.OUTPUT, "mute": mute, "song": s.SONG, "voice": s.VOICE, "ring": "+ring" if s.RING == "on" else "", "look": s.VIEW, "back": "",
                          "below": below,                 # always on what plays below it: an effect, the camera or the Source video
                          "v-voice": 0 if silent else s.SINGER / 100, "with": s.MUSIC == "on", "v-music": 0 if silent else s.MUSIC_LEVEL / 100,
-                         "pc": s.OUTPUT == "pc" and not mute, "pc-voice": s.SINGER / 100, "pc-music": s.MUSIC_LEVEL / 100,
+                         "pc": s.OUTPUT == "pc" and not mute and not live, "pc-voice": s.SINGER / 100, "pc-music": s.MUSIC_LEVEL / 100,
                          "delay": s.DELAY + (VHS_DELAY if vhs else 0), "small": vhs,
                          "fx": {k.lower(): getattr(s, k) for k in LOOK}}, **({"do": do} if do else {})})
 

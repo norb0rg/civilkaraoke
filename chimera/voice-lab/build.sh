@@ -3,7 +3,7 @@
 # tab stays as it is. The same Chimera source (vendor/chimera-vocal-synth, MIT, unchanged there), with the lab's own
 # additions laid over a copy of it in ~/.cache: overlay/ and edits.py, copied from voice-app/ on 2026-12-17 and free to
 # change from there. The lab keeps its own saved settings (overlay/src/lab-storage.ts).
-# It builds only the page; the engine (chimera.wasm) is built by voice-app/build.sh, run that first if it is missing.
+# It builds the page, and web/lab-layer/ (the play-along for the Chimera box's Live option, src/layer/); the engine (chimera.wasm) is built by voice-app/build.sh, run that first if it is missing.
 # Needs Bun (~/.bun). Run it again after changing overlay/ or edits.py.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,4 +27,9 @@ $bun x vite build --base /karaoke/lab/ --outDir dist --emptyOutDir --sourcemap f
 rm -rf "$chimera/web/lab"
 cp -r dist "$chimera/web/lab"
 rm -rf "$chimera/web/lab/shows" "$chimera/web/lab/plugin" "$chimera/web/lab/install.sh"
+# the play-along for the Chimera box's Live option (Singer page on the Pi): web/lab-layer/, with the dictionaries it reads
+$bun x vite build --config vite.layer.config.ts --logLevel warn
+rm -rf "$chimera/web/lab-layer"
+cp -r dist-layer "$chimera/web/lab-layer"
+cp -r "$chimera/web/lab/data" "$chimera/web/lab-layer/data"
 echo "Built: $chimera/web/lab"

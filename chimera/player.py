@@ -143,16 +143,26 @@ def command(req):
 show = {"set": {}, "turn": 1, "playing": False, "paused": False, "from": "start", "report": {}}
 
 
+# Live: how the voice moves, frame by frame, from the PC that makes it to the Singer page on the Pi that draws the head.
+# Each frame: {"n": number, "t": the PC's ms, "f": the engine's telemetry and the syllable}. Only the last second is kept.
+tele = {"n": 0, "frames": []}
+
+
 def show_change(req):
+    if "live" in req:                         # Live made on the PC: where its backing track is, stamped with the Pi's clock
+        show["live"] = {**req["live"], "at": time.time() * 1000}
     if "report" in req:                       # from the page
         show["report"] = req["report"]
         if req["report"].get("ended") == show["turn"]:
             show.update(playing=False, paused=False)
     if "set" in req:
-        other = any(show["set"].get(k) != req["set"][k] for k in ("song", "voice", "ring"))
+        other = any(show["set"].get(k) != req["set"][k] for k in ("mode", "song", "voice", "ring"))
+        moded = show["set"].get("mode", "song") != req["set"].get("mode", "song")
         show["set"] = req["set"]
         if other and (show["playing"] or show["paused"]):     # another recording: from the start, or ready at the start
             show.update(turn=show["turn"] + 1, paused=False, **{"from": "start"})
+            if moded:                                         # Song <-> Live: ready at the start, Play starts it
+                show["playing"] = False
     if req.get("do") in ("play", "resume", "pause", "stop"):     # play = from the start; resume = from where it was paused
         if req["do"] == "pause" and not show["playing"]:
             return
@@ -259,6 +269,10 @@ def handle_get(h):
                                         for s in found.values()], "styles": STYLES, "errors": errors})
     if path == "api/midi":                   # the keyboard plugged into the Pi, for the Live view on another computer
         return apc.stream(h)
+    if path == "api/tele":                   # Live: the frames after ?since=n
+        since = int(dict(p.split("=", 1) for p in urlsplit(h.path).query.split("&") if "=" in p).get("since", 0) or 0)
+        with lock:
+            return reply(h, 200, {"n": tele["n"], "frames": [f for f in tele["frames"] if f["n"] > since]})
     if path == "api/clock":
         return reply(h, 200, {"time": time.time() * 1000})
     if path == "api/show":
@@ -316,6 +330,13 @@ def handle_post(h, req):
             singing[key] = 0
             waiting.put(key)
         return reply(h, 200, {"state": singer_state(found)})
+    if urlsplit(h.path).path == "/karaoke/api/tele":
+        with lock:
+            for f in req.get("frames", [])[-60:]:
+                tele["n"] += 1
+                tele["frames"].append({"n": tele["n"], "t": f.get("t"), "f": f.get("f")})
+            del tele["frames"][:-40]
+        return reply(h, 200, {"n": tele["n"]})
     if urlsplit(h.path).path == "/karaoke/api/show":
         try:
             with lock:

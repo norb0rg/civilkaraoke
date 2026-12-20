@@ -809,9 +809,38 @@ for (const b of document.querySelectorAll("details.box")) {
 // Singer with "Sound from: This computer": this page plays the song, in step with the projector
 let heard = null, heardText = "";
 setInterval(async () => {
-  const on = !!singerOn && sing.output === "pc"; if (!on && !heard) return;
+  const pc = !!singerOn && sing.output === "pc", live = (sing.mode || config?.singer.find(q => q.key === "mode")?.default) === "live";
+  const on = pc && !live; if (!on && !heard) return;   // (Live makes its own sound, see liveVoice)
   heard ??= import("/karaoke/singer-sound.js"); heardText = await (await heard).play(on).catch(() => ""); $("sing-heard").textContent = heardText;
 }, 500);
+
+// Live: this page makes the voice, as the Voice lab does (the same code, /karaoke/lab-layer),
+// played on the APC plugged into the Pi or into this computer. It follows the box's Play, Pause and Restart and tells the Pi where its backing track is,
+// so the projector's lyrics and falling notes go with it. Keep this page open; the first click on it lets the sound start.
+let liveMod = null, liveTurn = null, liveBusy = false, liveAwake = false, liveMidi = false;
+async function liveVoice(on) {
+  if (!on) { if (liveAwake) { liveMod.sleep(); liveAwake = false; liveTurn = null; $("sing-heard").textContent = ""; } return; }
+  if (liveBusy) return; liveBusy = true;
+  try {
+    if (!window.isSecureContext) { $("sing-heard").textContent = "This browser blocks live sound on this address: set the same browser flag as for the Voice lab."; return; }
+    liveMod ??= await (await import("/karaoke/lab-layer/live.js")).startLive();
+    const m = liveMod;
+    if (!liveAwake) { liveAwake = true; await m.wake(); if (!liveMidi) { liveMidi = true; m.computerKeys(); } }
+    const show = await (await fetch("/karaoke/api/show", {cache: "no-store"})).json(), set = show.set;
+    await m.setSong(set.song); m.setVoice(set.voice); m.setLevels(set["pc-voice"], set.with ? set["pc-music"] : null);
+    if (liveTurn !== show.turn) { liveTurn = show.turn; if (show.playing) m.play(show.from !== "held"); else if (show.paused) m.pause(); else m.stop(); }
+    await fetch("/karaoke/api/show", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({live: {t: m.time(), playing: m.playing(), ended: m.ended(), held: m.heldKeys()}})});
+    const st = m.status();
+    $("sing-heard").textContent = !m.running() ? "Click anywhere on this page to start Chimera's live voice." : st.text;
+  } catch (e) { $("sing-heard").textContent = "Live voice: " + e.message; }
+  finally { liveBusy = false; }
+}
+// how the voice moves, for the head on the projector: about 30 frames a second, sent in tens of a second
+let teleOut = [];
+setInterval(() => { if (liveAwake && liveMod) teleOut.push({t: performance.now(), f: liveMod.teleFrame()}); }, 33);
+setInterval(() => { if (!teleOut.length) return; const frames = teleOut; teleOut = [];
+  fetch("/karaoke/api/tele", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({frames})}).catch(() => {}); }, 100);
+setInterval(() => { const live = (sing.mode || config?.singer.find(q => q.key === "mode")?.default) === "live"; liveVoice(!!singerOn && live); }, 250);
 
 function syncKar(s) {   // show whether it is really on, unless a change is on its way
   $("o-kar-on").disabled = !!s.busy;
