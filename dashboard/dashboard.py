@@ -366,8 +366,8 @@ class Handler(BaseHTTPRequestHandler):
                 karaoke.send_track(self, file, kind)      # in parts when the browser asks: the loops are up to 60 MB
             else:
                 self._send(200, file.read_bytes(), kind)
-        elif m := re.fullmatch(r"/experiments/final/(wide|4x3)\.mp4", self.path):   # the finished karaoke videos in ~/Videos
-            file = Path.home() / "Videos" / f"Skaraborgs Sista Riddare - Bortom allt men ändå nära (karaoke{' 4x3' if m[1] == '4x3' else ''}).mp4"
+        elif m := re.fullmatch(r"/experiments/final/(wide)\.mp4", self.path):   # the finished karaoke videos in ~/Videos
+            file = Path.home() / "Videos" / f"Skaraborgs Sista Riddare - Bortom allt men ändå nära (karaoke).mp4"
             if not file.is_file():
                 return self._send(404, {"error": "not found"})
             if karaoke:

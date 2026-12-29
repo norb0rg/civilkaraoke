@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vis · Experiments</title>
 <!-- Claude's tab: whatever is being shown or tried at the moment; it changes with the work. Now (2026-12-29): the finished
-     Skaraborgs karaoke videos from ~/Videos (16:9 and 4:3, made by ~/vision/experiments/skaraborg_clip.py --final), full size,
+     Skaraborgs karaoke videos from ~/Videos (16:9, made by ~/vision/experiments/skaraborg_clip.py --final), full size,
      with their own sound. Before: the timing test with a sound delay (in Git), and the Spice99 overlay demo. -->
 <style>
   :root { --bg: #111214; --panel: #1a1c1f; --line: #2a2d31; --text: #e6e6e6; --dim: #8b9097; --accent: #e040fb; }
@@ -34,12 +34,8 @@
 <body>
 <header><h1>vis</h1><nav><a href="/">Visuals</a><a href="/karaoke/singer">Chimera</a><a href="/karaoke/voice">Voice</a><a href="/karaoke/lab">Voice lab</a><a href="/experiments" aria-current="page">Experiments</a></nav></header>
 <main>
-  <p class="note">Skaraborgs Sista Riddare – Bortom allt men ändå nära with the karaoke overlay, the finished videos in ~/Videos
-    at full size (1920×1080 and 1440×1080) with their own sound, played here on this computer.</p>
-  <div class="bar" style="margin:0 0 12px">
-    <button data-v="wide" aria-pressed="true">16:9</button>
-    <button data-v="4x3" aria-pressed="false">4:3</button>
-  </div>
+  <p class="note">Skaraborgs Sista Riddare – Bortom allt men ändå nära with the karaoke overlay, the finished 16:9 video in ~/Videos
+    at full size (1920×1080) with their own sound, played here on this computer.</p>
   <video id="v" src="/experiments/final/wide.mp4" preload="metadata" playsinline></video>
   <div class="bar">
     <button id="play">Play</button>
@@ -58,14 +54,6 @@ seek.oninput = () => { v.currentTime = parseFloat(seek.value); };
 v.onplay = () => { playBtn.textContent = 'Pause'; };
 v.onpause = v.onended = () => { playBtn.textContent = 'Play'; };
 v.onloadedmetadata = () => { seek.max = v.duration; };
-// The other version, at the same moment
-document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
-  if (b.getAttribute('aria-pressed') === 'true') return;
-  document.querySelectorAll('[data-v]').forEach(o => o.setAttribute('aria-pressed', o === b));
-  const at = v.currentTime, playing = !v.paused;
-  v.src = `/experiments/final/${b.dataset.v}.mp4`;
-  v.addEventListener('loadedmetadata', () => { v.currentTime = at; if (playing) v.play(); }, {once: true});
-});
 setInterval(() => {
   seek.value = v.currentTime;
   timeEl.textContent = `${fmt(v.currentTime)} / ${fmt(v.duration || 211).replace(/\.\d$/, '')}`;

@@ -468,7 +468,7 @@ function renderOpts() {
 //   hold: on Start; with the preview on, shown at once in the preview here (another effect too), on Start for real.
 //   live: at once; the preview shows what the projector shows.
 let mode = "live", busy = false, previewOn = null;
-let previewHidden = false;                                   // the preview's Turn off: no stream to this page, and in Hold no preview effect. Starts on.
+let previewHidden = true;                                    // the preview's Turn off: no stream to this page, and in Hold no preview effect. Starts off (2026-12-29).
 const holdPreview = () => mode === "hold" && !previewHidden;   // was the "Hold preview" key until 2026-12-29
 let outdated = false;                                        // the running effect is older than its script: Start restarts it once
 const pending = {opts: false, look: false, sing: false, src: false};      // changed here, not applied yet
