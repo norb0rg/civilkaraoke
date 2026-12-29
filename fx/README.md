@@ -252,7 +252,7 @@ echo. tmix's weights run from the oldest frame to the newest (checked).
 ## Temperatures
 
 ```bash
-python3 ~/vision/watch_temperature.py
+python3 ~/vision/watch_temperature.py       # on the Pi only; not in the PC clone
 ```
 
 Prints the Hailo and CM5 temperatures and the fan speed every 2 seconds, with `HAILO HOT` from 85 °C and `CM5 HOT`

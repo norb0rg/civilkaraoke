@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Chimera PC</title>
+<style>
+  :root { --bg: #0b0c0e; --fg: #e8e8ea; --dim: #8a8d94; --line: #23262c; --on: #4ade80; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+               font: 14px/1.5 system-ui, "Segoe UI", -apple-system, sans-serif; }
+
+  /* One view at a time, each with the whole window. The pages inside size themselves from the viewport
+     (the Pi's dashboard builds its preview column from 100vw, the karaoke player fills 100vh), so a narrower
+     frame gives them a different layout than they were drawn for. A full window gives both their own look. */
+  .view { position: fixed; inset: 0; background: #000; display: none; }
+  .view iframe { width: 100%; height: 100%; border: 0; display: block; }
+  body[data-view=video] #stage, body[data-view=karaoke] #karaoke, body[data-view=dash] #dash { display: block; }
+
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; gap: 10px; align-items: center;
+         padding: 8px 12px; background: #0b0c0ecc; border-top: 1px solid var(--line); backdrop-filter: blur(6px); }
+  button, select, input { background: #15171b; color: var(--fg); border: 1px solid var(--line);
+                          border-radius: 6px; padding: 5px 10px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover { border-color: #39404a; }
+  button.on { border-color: var(--on); color: var(--on); }
+  input#host { width: 120px; }
+  .dim { color: var(--dim); }
+  .grow { flex: 1; }
+  .only-video { display: none; }
+  body[data-view=video] .only-video { display: inline-flex; }
+  #note { position: fixed; left: 12px; bottom: 52px; z-index: 3; max-width: 520px; padding: 10px 12px;
+          border-radius: 8px; background: #15171be0; border: 1px solid var(--line); color: var(--dim); display: none; }
+  #note.show { display: block; }
+  #note b { color: var(--fg); font-weight: 600; }
+  /* h hides everything but the picture, for the projector. */
+  body.clean #bar, body.clean #note { display: none; }
+</style>
+
+<div class="view" id="stage"></div>
+<div class="view" id="karaoke"></div>
+<div class="view" id="dash"></div>
+
+<div id="bar">
+  <span class="dim">Pi</span>
+  <input id="host" value="192.168.0.10" spellcheck="false">
+  <select id="stream" class="only-video">
+    <option value="aw-e600">Camera</option>
+    <option value="aw-person">Person effects</option>
+    <option value="aw-source">Source</option>
+    <option value="aw-vhs">VHS</option>
+    <option value="">no video</option>
+  </select>
+  <button id="reload" class="only-video">Reload</button>
+  <span class="grow"></span>
+  <button id="bVideo">Video</button>
+  <button id="bKar">Karaoke</button>
+  <button id="bDash">Dashboard</button>
+  <button id="why">What works</button>
+  <button id="full">Full screen</button>
+</div>
+
+<div id="note">
+  <b>Video</b> is live from the Pi over the cable: MediaMTX lets other pages play its streams.<br><br>
+  <b>Karaoke</b> is the kit's player, served from here so it keeps its own songbook and settings, and allowed
+  to send MIDI.<br><br>
+  <b>Dashboard</b> is the Pi's own page on port 8080, given the whole window so it looks as it does on the Pi.
+  Since 2026-12-29 it also sends the headers a page from here needs, so our own page may call its
+  <span style="color:#e8e8ea">/api</span> directly &mdash; that is what the projector page will be built on.
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const save = (k, v) => localStorage.setItem("pc." + k, v);
+  const load = (k, d) => localStorage.getItem("pc." + k) ?? d;
+  const host = () => $("host").value.trim();
+
+  $("host").value = load("host", "192.168.0.10");
+  $("stream").value = load("stream", "aw-e600");
+
+  // Each view is built when it is opened and thrown away when it is left, so nothing keeps playing or
+  // polling behind the one on screen.
+  const BUILD = {
+    video: () => $("stream").value
+      ? `<iframe src="http://${host()}:8889/${$("stream").value}/" allow="autoplay"></iframe>` : "",
+    // allow= hands the player the permissions it asks for; without "midi" an iframe gets no MIDI at all.
+    karaoke: () => `<iframe src="karaoke/player.html" allow="midi; screen-wake-lock; clipboard-write"></iframe>`,
+    dash: () => `<iframe src="http://${host()}:8080/"></iframe>`,
+  };
+  const BOX = {video: "stage", karaoke: "karaoke", dash: "dash"};
+
+  function show(name) {
+    document.body.dataset.view = name;
+    for (const [v, id] of Object.entries(BOX)) $(id).innerHTML = v === name ? BUILD[v]() : "";
+    for (const [v, id] of Object.entries({video: "bVideo", karaoke: "bKar", dash: "bDash"}))
+      $(id).classList.toggle("on", v === name);
+    save("view", name);
+  }
+
+  $("host").onchange = () => { save("host", host()); show(document.body.dataset.view); };
+  $("stream").onchange = () => { save("stream", $("stream").value); show("video"); };
+  $("reload").onclick = () => show("video");
+  $("bVideo").onclick = () => show("video");
+  $("bKar").onclick = () => show("karaoke");
+  $("bDash").onclick = () => show("dash");
+  $("why").onclick = () => $("note").classList.toggle("show");
+  $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen()
+                                                       : document.documentElement.requestFullscreen();
+  // v / k / d pick a view, f full screen, h hides the bar for the projector. A page inside the frame takes
+  // its own keys (the player uses space), so these only fire when the key reaches this page.
+  addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "f") $("full").click();
+    if (e.key === "h") document.body.classList.toggle("clean");
+    if (e.key === "v") show("video");
+    if (e.key === "k") show("karaoke");
+    if (e.key === "d") show("dash");
+  });
+
+  show(load("view", "video"));
+</script>

@@ -35,7 +35,7 @@ from aw_lowlight_stream import enhance
 #   ~/vision/models/yolov8m_seg_h8.hef    medium, ~25 fps
 # Other sizes from Hailo's model zoo (yolov8n_seg, yolov8s_seg) work here too.
 MODEL = "/home/norb0rg/vision/models/yolov8m_seg_h8.hef"
-LABELS = "/home/norb0rg/vision/coco.txt"                        # one class name per line
+LABELS = "/home/norb0rg/vision/coco.txt"                        # one class name per line (the Pi keeps this file; not in the PC clone)
 SOURCE = "rtsp://127.0.0.1:8554/aw-e600"    # deinterlaced feed from aw_e600_feed.sh
 SCORE_THRESHOLD = 0.4      # lower = more objects found, more false positives
 IOU_THRESHOLD = 0.7        # overlap threshold for removing duplicate objects (Hailo's default)

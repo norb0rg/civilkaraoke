@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Panasonic AW-E600 -> Hailo-8 YOLOv8 object detection (80 COCO types) -> RTSP stream.
-(Pi Camera Module 3 version: ../picam/picam_detect_stream.py)
+(the Pi Camera Module 3 version was dropped on 2026-12-29; in this repo's history)
 
 Draws a labelled box around every person, chair, cup, laptop, dog, car, ... it
 finds, with one colour per object type, and a count of what's in view.
@@ -29,7 +29,7 @@ from aw_personface_stream import LatestFrame, letterbox
 
 # ---- Settings ---------------------------------------------------------------
 MODEL = "/usr/share/hailo-models/yolov8s_h8.hef"  # see: ls /usr/share/hailo-models
-LABELS = "/home/norb0rg/vision/coco.txt"          # one class name per line
+LABELS = "/home/norb0rg/vision/coco.txt"          # one class name per line (the Pi keeps this file; not in the PC clone)
 SOURCE = "rtsp://127.0.0.1:8554/aw-e600"    # deinterlaced feed from aw_e600_feed.sh
 SCORE_THRESHOLD = 0.5      # lower = more objects found, more false positives
 RTSP_URL = "rtsp://127.0.0.1:8554/aw-detect"

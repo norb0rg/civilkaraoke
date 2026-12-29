@@ -4,9 +4,20 @@
 target/
 __pycache__/
 /karaoke/cache/
-/chimera/sung/
-/chimera/vendor/
 /cache/
+/chimera/vendor/
+/chimera/sung/*
+# ...except the two songs kept in the repo, so it works straight after a clone (see media/README.md)
+!/chimera/sung/agony-*
+!/chimera/sung/it-aint-me-babe-*
+
+# Films: too big for Git, wherever they sit. The song material in media/songs (PDFs, backtracks) does stay.
+/media/Videos/
+*.mp4
+*.mov
+*.mkv
+*.hevc
+*.webm
 
 # Changes every time something runs
 /logs/

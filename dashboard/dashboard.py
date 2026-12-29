@@ -347,6 +347,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def end_headers(self):
+        # The PC/Mac page is served from its own address, so the browser calls this a different origin and hides
+        # every answer unless we allow it here. One place for all of them: dashboard, /karaoke and the tracks
+        # (player.py's reply and send_track end their headers through this handler too).
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Expose-Headers", "Content-Range")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        # Our POSTs send JSON and the player asks for parts of a track, so the browser asks permission first.
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Range")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
     def log_message(self, *args):   # keep the service log quiet
         pass
 

@@ -11,7 +11,7 @@ from pathlib import Path
 import song as songs
 
 HOME = Path(__file__).parent
-SINGER = HOME / "singer/target/release/singer"
+SINGER = HOME / "singer/target/release" / ("singer.exe" if sys.platform == "win32" else "singer")
 DICT = HOME / "vendor/chimera-vocal-synth/public/data/cmudict.txt.gz"
 SUNG = HOME / "sung"
 # the note each voice is most at home on; the melody moves whole octaves towards it

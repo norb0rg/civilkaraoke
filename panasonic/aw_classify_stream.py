@@ -25,7 +25,7 @@ from aw_personface_stream import LatestFrame
 
 # ---- Settings ---------------------------------------------------------------
 MODEL = "/home/norb0rg/vision/models/resnet_v1_50_h8.hef"
-LABELS = "/home/norb0rg/vision/imagenet.txt"                    # 1000 category names, one per line
+LABELS = "/home/norb0rg/vision/imagenet.txt"                    # 1000 category names, one per line (the Pi keeps this file; it is not in the PC clone)
 SOURCE = "rtsp://127.0.0.1:8554/aw-e600"    # deinterlaced feed from aw_e600_feed.sh
 TOP = 5                    # how many guesses to show
 SMOOTHING = 0.3            # weight of each new frame (0..1; lower = steadier, slower)

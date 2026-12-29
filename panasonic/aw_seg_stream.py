@@ -31,7 +31,7 @@ from picamera2.devices import Hailo
 #   ~/vision/models/yolov5l_seg_h8.hef            large,  ~17 fps
 #   /usr/share/hailo-models/yolov5n_seg_h8.hef    nano,  ~120 fps, weakest
 MODEL = "/home/norb0rg/vision/models/yolov5m_seg_h8.hef"
-LABELS = "/home/norb0rg/vision/coco.txt"                        # one class name per line
+LABELS = "/home/norb0rg/vision/coco.txt"                        # one class name per line (the Pi keeps this file; not in the PC clone)
 SOURCE = "rtsp://127.0.0.1:8554/aw-e600"    # deinterlaced feed from aw_e600_feed.sh
 SCORE_THRESHOLD = 0.4      # lower = more objects found, more false positives
 IOU_THRESHOLD = 0.6        # overlap threshold for removing duplicate objects
