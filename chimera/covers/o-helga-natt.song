@@ -1,0 +1,48 @@
+# From "johanna svensson o helga natt (chords vocals)" (three screenshots of a tenor + piano score, Adolphe Adam), written an
+# octave lower as sung (tenor clef). Key D major. The score's triplet feel is written as .667 + .333.
+# Words exactly as in the karaoke PDF (Swedish; the score has a few other spellings: "begte", "Fräll-sarn", "häl så").
+# The refrain's "he--lga", "na--tt", "frä--lsning" are spelled as in the PDF so the scrolling text finds those lines;
+# sing.py drops the dashes before Chimera reads the word.
+# Form: the score's bars 1-31 twice (repeat sign at bar 31; verse 2 is the score's second lyric line), then its last bar.
+# This is the sheet version (score timing, score key). fit_cover.py times it to the cover's vocal stem and writes songs/o-helga-natt.song.
+title: O helga natt
+artist: Johanna Svensson
+bpm: 60
+time: 4/4
+bars: 63
+sheet: lyrics chords.pdf
+track: backtrack no vocals.mp3
+track vocals: original.mp3
+
+[Intro]
+_/4 |
+
+[Vers 1]
+_/1 _/.667 O/.333/F#3 hel-/1/F#3 ~/.667/F#3 ga/.333/F#3 | natt,/1/A3 ~/.667/A3 o/.333/A3 hel-/.667/B3 ga/.333/B3 stund/.667/G3 för/.333/B3 | värl-/2/D4 den,/.667/A3
+då/.333/A3 Gu-/.667/F#3 da-/.333/E3 | män-/1/D3 skan/.667/F#3 till/.333/G3 jor-/1/A3 den/.667/G3 steg/.333/E3 | ned!/2/D3 _/2 |
+_/2 För/1/F#3 att/.667/F#3 för-/.333/F#3 | so-/1/A3 ~/.667/A3 na/.333/A3 värl-/.667/B3 dens/.333/B3 brott/.667/G3 och/.333/B3 | syn-/2/D4 der,/.667/A3
+för/.333/A3 oss/.667/G#3 han/.333/F#3 | dö-/1/C#4 dens/.667/A3 ~/.333/B3 smär-/1/C#4 ta/.667/D4 ~/.333/C#4 | led./2/F#3 _/1 _/.667
+Och/.333/A3 | hop-/1/A3 pets/1/B3 strå-/1/E3 le/1/A3 | går/.667/B3 i-/.333/A3 ge-/.667/D4 nom/.333/F#3 värl-/1/B3 den,/.667/A3
+och/.333/A3 | lju-/1/A3 set/1/B3 skim-/1/E3 rar/1/A3 | ö-/.667/B3 ver/.333/A3 land/.667/D4 och/.333/F#3 hav./2/A3 |
+
+[Refräng]
+Folk,/3/D4 fall/.667/C#4 nu/.333/B3 | ne-/2/D4 ~/1/C#4 der,/.333/C#4 _/.333 och/.333/C#4 | häl-/2/E4 ~/.667/E4 sa/.333/B3 glatt/.667/B3 din/.333/B3 | fri-/2/D4 het./1/D4 _/.667
+O/.333/D4 | he---/2/F#4 ~/1.333/E4 _/.333 lga/.333/A3 | na--tt,/3/D4 ~/.667/C#4 du/.333/B3 | frä---/2/A3 ~/.667/A3 lsning/.333/A3 åt/.667/B3 oss/.333/A3 | gav./3/A3 _/.667
+O/.333/D4 | he---/3/E4 ~/.333/E4 _/.333 lga/.333/A3 | na--tt,/2/F#4 ~/1/F#4 du/1/E4 | fräls-/1/D4 ~/.667/D4 ning/.333/D4 åt/1/C#4 oss/.667/D4 ~/.333/E4 | gav./2/D4 _/2 |
+_/4 | _/4 | _/4 | _/4 |
+_/4 |
+
+[Vers 2]
+_/1 _/.667 Ty/.333/F#3 Fräl-/1/F#3 ~/.667/F#3 sarn/.333/F#3 | kros-/1/A3 ~/.667/A3 sat/.333/A3 vå-/.667/B3 ra/.333/B3 tun-/.667/G3 ga/.333/B3 | bo-/2/D4 jor./.667/A3
+Vår/.333/A3 jord/.667/F#3 är/.333/E3 | fri,/1/D3 him-/.667/F#3 len/.333/G3 öp-/1/A3 pen/.667/G3 nu/.333/E3 | är/2/D3 _/2 |
+_/2 U-/1/F#3 ti/.667/F#3 din/.333/F#3 | slav/1/A3 ~/.667/A3 du/.333/A3 ser/.667/B3 en/.333/B3 äls-/.667/G3 kad/.333/B3 | bro-/2/D4 der,/.667/A3
+och/.333/A3 se,/.667/G#3 din/.333/F#3 | o-/1/C#4 vän/.667/A3 skall/.333/B3 bli/1/C#4 dig/.667/D4 så/.333/C#4 | kär./2/F#3 _/1 _/.667
+Från/.333/A3 | him-/1/A3 len/1/B3 brag-/1/E3 te/1/A3 | Fräl-/.667/B3 sa-/.333/A3 ren/.667/D4 oss/.333/F#3 fri-/1/B3 den,/.667/A3
+för/.333/A3 | oss/1/A3 han/1/B3 ned-/1/E3 steg/1/A3 | i/.667/B3 sin/.333/A3 stil-/.667/D4 la/.333/F#3 grav./2/A3 |
+
+[Refräng]
+Folk,/3/D4 fall/.667/C#4 nu/.333/B3 | ne-/2/D4 ~/1/C#4 der,/.333/C#4 _/.333 och/.333/C#4 | häl-/2/E4 ~/.667/E4 sa/.333/B3 glatt/.667/B3 din/.333/B3 | fri-/2/D4 het./1/D4 _/.667
+O/.333/D4 | he---/2/F#4 ~/1.333/E4 _/.333 lga/.333/A3 | na--tt,/3/D4 ~/.667/C#4 du/.333/B3 | frä---/2/A3 ~/.667/A3 lsning/.333/A3 åt/.667/B3 oss/.333/A3 | gav./3/A3 _/.667
+O/.333/D4 | he---/3/E4 ~/.333/E4 _/.333 lga/.333/A3 | na--tt,/2/F#4 ~/1/F#4 du/1/E4 | fräls-/1/D4 ~/.667/D4 ning/.333/D4 åt/1/C#4 oss/.667/D4 ~/.333/E4 | gav./2/D4 _/2 |
+_/4 | _/4 | _/4 | _/4 |
+_/4 |

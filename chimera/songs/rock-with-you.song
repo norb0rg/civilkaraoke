@@ -1,4 +1,4 @@
-# From "michael jackson rock with you (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# From "vocals.pdf" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
 # Key E major, the outro in the sheet's two-flat key. Words that the sheet hides under the next staff (bridge, outro), from the karaoke PDF.
 # Wordless notes are left as rests: the C# in bars 60-61 and the run in bars 90-91. Bar 104 adds up to 3.75 beats on the sheet: the last
 # note (E) is held a 16th longer.
@@ -8,9 +8,9 @@ bpm: 115
 time: 5/4
 bars: 106
 # the text that scrolls over a video
-sheet: ~/Music/michael jackson/michael jackson rock with you (karaoke).pdf
+sheet: lyrics chords.pdf
 # for testing; bar 1 in the recording is not set (track start)
-track: ~/Music/michael jackson/michael jackson rock with you (backtrack no vocals).mp3
+track: backtrack no vocals.mp3
 
 [Intro]
 {5/4} _/5 | {4/4} _/4 |

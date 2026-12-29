@@ -26,6 +26,14 @@ INKS = {
     'acid_yellow':    '#E2E82D',  # Dröm: yellow block
     'wordmark_red':   '#ED2024',  # the website's wordmark SVG
     'outline_white':  '#F8F5FA',  # Marshall video: outlined wordmark
+    # Profile 2 (Whole House) inks (profiles/2-whole-house/palette.json)
+    'ember_orange':   '#F96501', 'ember_red':  '#AC2107', 'smoke_maroon': '#410A0F',
+    'lab_violet':     '#8D41F4', 'lab_deep':   '#240D4B', 'sticker_grey': '#B6B7BF',
+    'periwinkle':     '#9FB4EE', 'slate_ink':  '#3C455C', 'cobalt':       '#465DE8',
+    'salon_coral':    '#E9503F', 'watercolor_rose': '#F87086', 'blush':   '#FBDADD',
+    'pencil_grey':    '#737172', 'dusk_umber': '#84735E', 'deep_umber':   '#3E3526',
+    'moon_glow':      '#EEE9AE', 'brush_crimson': '#9A2341', 'brush_blue': '#5A5A9E',
+    'studio_paper':   '#DEDEDE',
 }
 
 

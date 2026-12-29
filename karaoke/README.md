@@ -1,7 +1,14 @@
 # Karaoke
 
+> **2026-12-29: the live karaoke is dismantled.** `karaoke_stream.py`, `vis karaoke`, the `karaoke`/`tempo=` words of
+> `vis start` and the Karaoke box on the Visuals tab are gone (all in Git, last in commit 35f66f2). The song file, the
+> score, fonts and `karaoke.py` stay: `~/vision/experiments/skaraborg_clip.py` uses them to render the finished videos
+> `~/Videos/Skaraborgs Sista Riddare - Bortom allt men ändå nära (karaoke).mp4` and `(karaoke 4x3).mp4`
+> at 140.5 bpm, first word at 36 s, lyrics 0.5 s ahead, score shown from 15 s. The sections below describe the old live step.
+
+
 Lyrics over the person effects on the projector, timed from the score at a fixed tempo, with a click track
-(there is no music yet). Built 2026-12-08 for "Bortom allt men ändå nära" (~/vision/karaoke/bortom allt (publik).pdf).
+(there is no music yet). Built 2026-12-08 for "Bortom allt men ändå nära" (~/Music/songs/bortom-allt/vocals.pdf).
 
 ## Run
 

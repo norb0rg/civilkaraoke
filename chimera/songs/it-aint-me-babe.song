@@ -6,10 +6,10 @@ artist: Bob Dylan
 bpm: 106
 time: 4/4
 bars: 94
-track: ~/Music/bob dylan/bob dylan it ain't me babe (backtrack no vocals).mp3
-track vocals: ~/Music/bob dylan/bob dylan it ain't me babe (backtrack).mp3
+track: backtrack no vocals.mp3
+track vocals: backtrack.mp3
 # the text that scrolls over a video
-sheet: ~/Music/bob dylan/bob dylan it aint me babe (chords).pdf
+sheet: lyrics chords.pdf
 
 [Intro]
 _/4 | _/4 |

@@ -3,7 +3,7 @@
 The Singer layer of vis: Chimera sings a song, with the lyrics in the middle and its 3D head in the corner, on top of the visuals that
 run below it (the camera or an effect), or over a looped video.
 
-  the visuals (an effect, or the camera) -> [karaoke] -> Singer -> /aw-singer -> [VHS look] -> projector
+  the visuals (an effect, or the camera) -> Singer -> /aw-singer -> [VHS look] -> projector
 
 The Singer page (web/singer.html?stream) runs in a browser on a hidden screen of the Pi (labwc without a monitor, drawn by the
 graphics chip). It plays the stream below it (SINGER_BELOW, e.g. aw-person) behind the lyrics, and sends its own picture to MediaMTX
@@ -34,7 +34,7 @@ API = "http://localhost:8080/karaoke/api/show"
 
 DEFAULTS = SimpleNamespace(
     SONG="agony",        # the name of a file in songs/
-    VOICE="male",        # "male", "female" or "child"
+    VOICE="male",        # "male" or "female"
     RING="off",          # "on" = the singer's ring, a piercing, operatic tone
     VIEW="head",         # "head", "roam" (the head wandering round) or "body" in 3D, or "flat": the head from the side
     MODE="song",         # "song": Chimera sings the song by itself; "live": played on the APC as in the Voice lab (web/lab-layer)

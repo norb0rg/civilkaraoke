@@ -11,7 +11,7 @@ dashboard). Started 2026-12-16. Not connected to the Hailo scripts, the fx effec
 | `profiles/2-whole-house/` | **Profile 2: Whole House**, the Instagram account as a whole. `PROFILE.md`, extra palette, moodboard of all 13 |
 | `reference/` | The Instagram screenshots: `screenshots/` as saved, `profile-1/` and `profile-2/` renamed by post |
 | `brand/` | Wordmark from spice99.world (SVG + 3000 px PNG), S99 emblem (300 px original + `s99-emblem-smooth.png`, a clean 1800 px mask made by `tools/prepare_brand.py`) |
-| `stills/` | Still overlays (transparent PNG, 1920×1080) + `-preview.jpg` over a video frame; `sheet.jpg` shows all. See `stills/README.md` |
+| `stills/` | Still overlays (transparent PNG, 1920×1080) + `-preview.jpg` over a video frame; `sheet.jpg` shows all. See `stills/README.md`; `stills/house/` = round 5, after profile 2 |
 | `loops/` | One-minute seamless loops with transparency (`.webm`), previews over video (`-preview.webm`), frame sheets (`-sheet.png`). See `loops/README.md` |
 | `spice/` | The drawing library: `ink.py` (palette, transparent canvas), `noise.py` (fields that loop), `texture.py` (stipple, riso speckle, halftone, wobble, tears), `marks.py` (wordmark, emblem, generated sigils, stars, crosses, globe, text), `looks.py` (recurring looks), `video.py` (writing loops) |
 | `designs/` | The stills (`stills.py`) and one file per loop (`loop_<name>.py`); each file starts with a description |
@@ -22,6 +22,7 @@ dashboard). Started 2026-12-16. Not connected to the Hailo scripts, the fx effec
     cd ~/vision/visuals
     ./render.py list                       # names
     ./render.py stills                     # all stills (or: ./render.py stills liquid-frame ...)
+    ./render.py house                      # round 5 stills after profile 2 -> stills/house/
     ./render.py loop sigil-dust --sheet    # six frames only, a few seconds: for trying changes
     ./render.py loop sigil-dust            # the full minute: 3 to 20 minutes on the Pi, depending on the loop
     ./render.py loops                      # all loops, one after the other

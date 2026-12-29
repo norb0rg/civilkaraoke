@@ -15,7 +15,6 @@ MOSH = V / "fx/ntsc_mosh_seg.py"
 TRAIL = V / "fx/snapshot_trail.py"
 SWAP = V / "fx/body_swap.py"
 BLOCKED = V / "fx/blocked.py"
-KARAOKE = V / "karaoke/karaoke.py"
 SINGER = V / "chimera/stream.py"
 sys.path.insert(0, str(SINGER.parent))
 import stream as singer                  # noqa: E402 - for its songs, voices and videos
@@ -109,11 +108,10 @@ TRAIL_PARAMS = [
 ]
 
 
-# The YouTube choices in the Source box: title and link. Add more here.
-YOUTUBE = [
-    ("MEDview: DN-Skrapan, Stockholm (live)", "https://www.youtube.com/watch?v=agY6ZaM1G_o"),
-    ("The Gävle Goat (live)", "https://www.youtube.com/watch?v=FLfqW4Ohx0g"),
-]
+# The YouTube choices in the Source box: title and link. The list is in source/source.py (with the logo covers).
+sys.path.insert(0, str(V / "source"))
+import source as _source                 # noqa: E402
+YOUTUBE = [(title, link) for title, link, _cover in _source.YOUTUBE]
 
 
 def video_choices():
@@ -189,7 +187,7 @@ SINGER_PARAMS = [
     p("view", "Chimera", SINGER, None, None, None, None, "What you see of Chimera: the head in 3D (still, or roaming slowly round the picture), the whole body in 3D, or the head from the side.",
       keys={"head": "3D head", "roam": "Roaming head", "body": "3D body", "flat": "Side view"}),
     p("voice", "Voice", SINGER, None, None, None, None, "The throat that sings. Another voice starts the song again.",
-      keys={"male": "Man", "female": "Woman", "child": "Child"}),
+      keys={"male": "Man", "female": "Woman"}),
     p("ring", "Ring", SINGER, None, None, None, None, "The singer's ring: a narrowed throat gives a piercing, operatic tone. Changing it starts the song again.",
       keys={"off": "Off", "on": "On"}),
     p("output", "Sound from", SINGER, None, None, None, None,
@@ -234,14 +232,6 @@ SINGER_PARAMS = [
 
 SETTINGS = {"trail": TRAIL_PARAMS, "mosh-person": MOSH_PARAMS, "body-swap": SWAP_PARAMS, "blocked": BLOCKED_PARAMS}      # task -> its settings
 
-KARAOKE_PARAMS = [
-    p("tempo", "Tempo (bpm)", KARAOKE, 30, 300, 1, (100, 180, 1),
-      "Speed of the lyrics and the click track, in beats per minute. The Bortom allt recording is about 120."),
-    p("intro", "Intro (s)", KARAOKE, 0, 600, 0.5, (0, 40, 0.5),
-      "Seconds from the start until the first word is sung. The Bortom allt recording starts singing at 35 s."),
-    p("lead", "Lead (s)", KARAOKE, 0, 5, 0.1, (0, 1, 0.1),
-      "How far the lyrics run ahead of the sound, to make up for the delay before the picture reaches the projector."),
-]
 
 # What each task does: in the overview (i), and above the settings in the (i) beside the effect name in Visual settings.
 TASK_INFO = {
@@ -281,8 +271,6 @@ OPTION_INFO = {
               "in the corner. It goes on singing when the effect below changes. The sound comes from the Pi, or from this page.",
     "look": "Old VHS tape look on top of whatever is running, lyrics included. default = normal, heavy = strong. "
             "Changes right away, without restarting the effect. Adds a little delay.",
-    "karaoke": "Lyrics and score of Bortom allt on top of whatever is running, with a click track. "
-               "Switches right away, without restarting the effect. The song starts from the beginning each time.",
 }
 
 

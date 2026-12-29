@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PDF = os.path.expanduser("~/vision/karaoke/bortom allt (publik).pdf")
+PDF = os.path.expanduser("~/Music/songs/bortom-allt/vocals.pdf")
 DIR = os.path.join(HERE, "score")
 DPI = 300
 LYRIC_HEIGHT = (15, 20)   # points: the lyrics' text height in the PDF (music symbols are taller or smaller)

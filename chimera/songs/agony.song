@@ -4,12 +4,12 @@ artist: Yung Lean
 bpm: 100
 time: 4/4
 bars: 88
-track: ~/Music/yung lean/yung lean agony (backtrack no vocals).mp3
+track: backtrack no vocals.mp3
 # where bar 1 is in the recordings, in seconds: set by ear by the user on 2026-12-11
 track start: -1.8
-track vocals: ~/Music/yung lean/yung lean agony (backtrack).mp3
+track vocals: backtrack.mp3
 # the text that scrolls in the karaoke video (video/make.py)
-sheet: ~/Music/yung lean/yung lean agony (karaoke).pdf
+sheet: lyrics chords.pdf
 
 [Intro]
 _/4 |

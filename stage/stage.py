@@ -69,14 +69,20 @@ def read(path):
 
 
 def probe(path):
-    """(width, height, frame rate as GStreamer caps want it: "25/1") of a video file or stream."""
-    found = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-select_streams", "v:0", "-show_entries",
-                            "stream=width,height,r_frame_rate", "-of", "json", path], capture_output=True, text=True, timeout=15)
-    try:
-        v = json.loads(found.stdout)["streams"][0]
-        return v["width"], v["height"], v["r_frame_rate"]
-    except (ValueError, KeyError, IndexError):
-        return 16, 9, "30/1"
+    """(width, height, frame rate as GStreamer caps want it: "25/1") of a video file or stream. A stream that has only just
+    started can say 0x0 (no picture yet): asked again a few times, else 16:9."""
+    for _ in range(5):
+        try:
+            found = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-select_streams", "v:0", "-show_entries",
+                                    "stream=width,height,r_frame_rate", "-of", "json", path], capture_output=True, text=True, timeout=15)
+            v = json.loads(found.stdout)["streams"][0]
+            if v.get("width") and v.get("height"):
+                rate = v.get("r_frame_rate") or "30/1"
+                return v["width"], v["height"], rate if not rate.startswith("0/") else "30/1"
+        except (ValueError, KeyError, IndexError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(1)
+    return 16, 9, "30/1"
 
 
 def geometry(layout, video_size):
@@ -99,8 +105,10 @@ def video_branch(what, rate):
     if not what:
         return ""
     if what.startswith("rtsp://"):
-        return (f'rtspsrc location="{what}" latency=0 protocols=tcp ! rtph264depay ! h264parse ! avdec_h264 '
-                "! glupload ! glcolorconvert ! queue max-size-buffers=2 ! mix.sink_0 ")
+        # the stream may also carry the sound (Sound from: this computer): it goes nowhere here, else it stops the show
+        return (f'rtspsrc name=vsrc location="{what}" latency=0 protocols=tcp ! application/x-rtp,media=video ! rtph264depay '
+                "! h264parse ! avdec_h264 ! glupload ! glcolorconvert ! queue max-size-buffers=2 ! mix.sink_0 "
+                "vsrc. ! application/x-rtp,media=audio ! fakesink sync=false async=false ")
     # multifilesrc with loop: the same file again and again, one endless stream for the parser (a bare stream has no
     # container that would end).
     return ("multifilesrc name=file loop=true "
@@ -252,9 +260,18 @@ class Stage:
         bus.connect("message", self.message)
         self.show.set_state(Gst.State.PLAYING)
         self.video, self.layout, self.blocked = video, layout, None
-        if read(CONTROL) == "pause":
-            self.pause()
+        if read(CONTROL) == "pause":                    # loaded paused: show its first picture, then hold it
+            self.pause_after_first()
         print(f"video: {video or 'none (black)'} ({width}x{height}), layout {layout}", flush=True)
+
+    def pause_after_first(self):
+        queue = self.show.get_by_name("vq") if self.show is not None else None
+        if queue is None:
+            return self.pause()
+        def first(pad, info):
+            GLib.idle_add(lambda: (read(CONTROL) == "pause" and self.pause(), False)[1])
+            return Gst.PadProbeReturn.REMOVE
+        queue.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, first)
 
     def count(self, pad, info):
         """Log the frames per second the projector really shows, every 10 seconds."""
@@ -305,8 +322,8 @@ class Stage:
         if self.show is None or not self.video or self.video.startswith("rtsp://"):
             return True
         if word == "pause":
-            self.pause()
-        elif word == "play" and self.blocked is not None:
+            self.pause_after_first()                     # at the next picture (or the first one, if none came yet)
+        elif word == "playing" and self.blocked is not None:   # source.py says so once its stream really goes (tell_stage)
             queue = self.show.get_by_name("vq")
             mixer_pad = self.show.get_by_name("mix").get_static_pad("sink_0")
             mixer_pad.set_offset(mixer_pad.get_offset() + (self.show.get_clock().get_time() - self.paused_at))

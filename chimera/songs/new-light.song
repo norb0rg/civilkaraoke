@@ -1,4 +1,4 @@
-# From "john mayer new light (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# From "vocals.pdf" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
 # The outro is written in two-note chords: the top note is sung. "4-0" is sung as "for-ty". Bar 104 has a whole note (G) without
 # words: left as a rest. Words of bars 32-33 and 103, which the sheet cuts off, from the karaoke PDF.
 title: New Light
@@ -7,7 +7,7 @@ bpm: 124
 time: 4/4
 bars: 109
 # the text that scrolls over a video
-sheet: ~/Music/john mayer/john mayer new light (karaoke).pdf
+sheet: lyrics chords.pdf
 
 [Intro]
 _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |

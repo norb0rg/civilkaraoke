@@ -15,7 +15,7 @@ SINGER = HOME / "singer/target/release/singer"
 DICT = HOME / "vendor/chimera-vocal-synth/public/data/cmudict.txt.gz"
 SUNG = HOME / "sung"
 # the note each voice is most at home on; the melody moves whole octaves towards it
-VOICES = {"male": ("Man", 54), "female": ("Woman", 64), "child": ("Child", 67)}
+VOICES = {"male": ("Man", 54), "female": ("Woman", 64)}      # the child voice (67) was taken out on 2026-12-29
 SOUND = {"vibrato": 22.0, "tension": .55, "pressure": 9.0, "breathiness": .12}
 RING = .85                  # "the singer's ring" as Chimera's own Sing page sets it: a narrowed throat that gives a piercing, operatic tone
 KINDS = [v + ring for v in VOICES for ring in ("", "+ring")]           # what can be asked for: "male", "male+ring", ...
@@ -37,7 +37,7 @@ def job(song, voice):
                 if end is None or s["start"] - end > .2:           # a rest: a new breath
                     phrases.append([])
                 phrases[-1].append(word)
-            word["text"] += s["text"]
+            word["text"] += s["text"].replace("-", "")          # "he--lga" (spelled as in a karaoke PDF) is sung as "helga"
             word["syllables"].append([[round(n["start"] * sec, 4), round(n["len"] * sec, 4), n["pitch"] + shift] for n in s["notes"]])
             end = s["end"]
             if not s["joined"]:

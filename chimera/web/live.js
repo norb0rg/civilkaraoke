@@ -81,10 +81,10 @@ export async function live(ui) {
     } else if (e.type === "off") { if (!control) noteOff(e.note); }
     else if (e.type === "cc") knob(e.control, e.value);
   }
-  // pads: the bottom row (0-2) picks the mode, 5-7 the voice through the page; the rest is free for later
+  // pads: the bottom row (0-2) picks the mode, 5-6 the voice through the page; the rest is free for later
   function pad(n) {
     if (n <= 2) setMode(["sing", "ah", "speak"][n]);
-    if (n >= 5 && n <= 7) ui.pickVoice?.(["male", "female", "child"][n - 5]);
+    if (n >= 5 && n <= 6) ui.pickVoice?.(["male", "female"][n - 5]);
     if (n === 3 && kept.mode === "speak") speakNow();
   }
 

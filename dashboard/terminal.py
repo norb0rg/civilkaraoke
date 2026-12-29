@@ -1,7 +1,7 @@
 """
-The dashboard's "Terminal": errors and exceptions from the scripts, as they were printed.
+The dashboard's "Terminal": what the scripts print, as they print it, problems marked.
 
-Follows ~/vision/logs/*.log and keeps the lines that look like a problem, with whole Python tracebacks. What the
+Follows ~/vision/logs/*.log and keeps every line (problems and whole Python tracebacks marked "bad"). What the
 dashboard itself prints comes here too (Tee). Only what is new since the dashboard started.
 """
 
@@ -31,22 +31,22 @@ class Terminal:
             self._read(file, skip=True)
         threading.Thread(target=self._follow, daemon=True).start()
 
-    def add(self, source, text, when=None):
+    def add(self, source, text, when=None, bad=True):
         with self.lock:
             last = self.lines[-1] if self.lines else None
             if last and (last["source"], last["text"]) == (source, text):
                 last["times"] += 1
                 return
             self.count += 1
-            self.lines.append({"id": self.count, "time": when or time.time(), "source": source, "text": text[:400], "times": 1})
-            del self.lines[:-200]
+            self.lines.append({"id": self.count, "time": when or time.time(), "source": source, "text": text[:400], "times": 1, "bad": bad})
+            del self.lines[:-1000]
 
     def latest(self, n):
         with self.lock:
             return [dict(line) for line in self.lines[-n:]]
 
     def feed(self, source, line):
-        """One printed line: keep it if it is a problem or part of a traceback."""
+        """One printed line: kept, marked bad if it is a problem or part of a traceback."""
         line = re.sub(r"\x1b\[[0-9;]*m", "", line).rstrip()
         if not line:
             return
@@ -58,7 +58,7 @@ class Terminal:
             self.held.append((time.time(), source, line))
             return
         elif NORMAL.match(line) or not PROBLEM.search(line):
-            return
+            return self.add(source, line, bad=False)
         self.add(source, line)
 
     def _read(self, file, skip=False):

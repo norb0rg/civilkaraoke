@@ -58,6 +58,12 @@ filling with colour as it is sung, and the backing track. `--big` adds the line 
   by its word lengths; it stops if the PDF and the song file differ.
 - Timing: the notes of the song file, `bpm` and `track start`. The picture starts 3 seconds before the sound (`LEAD`).
 
+## Getting a song ready (`prepare.py`)
+`~/vision/.venv/bin/python prepare.py <id>` (no id: all songs; `--check` only reports): checks the song file, makes the scrolling
+lyrics (`~/Music/songs/<id>/lyrics.png` + `.json`, from `lyrics chords.pdf`, made once) and sings the voices (male and female, about 2-4 minutes
+each; the Ring versions only with `--ring`), then says whether Song and Live mode work. Live needs `backtrack no vocals.mp3`.
+The whole job, from the PDFs to a ready song, is in the `chimera-song` skill (`~/.claude/skills/chimera-song/SKILL.md`).
+
 ## Song format
 Head (`title`, `artist`, `bpm`, `time`, `bars`, and for testing `track`, `track vocals` and `track start`: the second in the recording where bar 1 is; `sheet`: the PDF for the karaoke video), then sections in `[ ]`.
 Each text line is one line on screen.
@@ -91,6 +97,20 @@ the fold-left settings menu) and `voice-app/edits.py` (the few lines changed in 
 (needs Bun in `~/.bun` and Rust with the wasm32 target) makes `web/voice/` and, in a second build from the same copy
 (`overlay/vite.parts.config.ts`), `web/chimera/`: the pieces the Chimera tab, its box and the projector import. Live sound needs a secure page (Edge flag, see
 `~/Documents/Markdown/CHIMERA-APP.md`).
+
+## Covers (`covers/`, `fit_cover.py`)
+For a cover whose sheet comes from another (more official) version, the user allows using the cover's stem-separated vocals
+(`~/Music/songs/<id>/stems/vocals.wav`) to fit tempo, bar 1 and key; the notes and words still come from the sheet and the
+"(karaoke)" PDF. `covers/<id>.song` is the song as the sheet has it; `fit_cover.py` finds the cover's key (whole semitones)
+and, note by note, when each note is sung (pitch track of the vocals, then a left-to-right alignment), and writes
+`songs/<id>.song` with bpm 60 (1 beat = 1 second) and each bar as long as it lasts in the cover (`{n/64}` before every bar).
+Change the sheet version, then run it again:
+
+    ~/vision/.venv/bin/python fit_cover.py covers/o-helga-natt.song ~/Music/songs/o-helga-natt/stems/vocals.wav songs/o-helga-natt.song
+
+First one: O helga natt (Johanna Svensson), 2026-12-18: the cover is 5 semitones up (G major) and sung freely (about
+48-70 bpm); the verses fit note for note, the last refrain less well (her ending is her own).
+Words written with dashes as in a karaoke PDF ("he--lga") are sung without them (`sing.py`).
 
 ## Live option of the Chimera box (2026-12-20)
 Mode "Live" in the Chimera box (`vis singer mode=live`): the Voice lab's play-along. The **Visuals page on the PC makes the voice**

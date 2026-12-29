@@ -14,8 +14,9 @@
 #                            trail too: style=copies|lines|liquid|echo color=rgb|magenta|real line_color=white|rgb|magenta echo_color=real|rgb|magenta every=0.3 line_every=0.8 life=6 length=1 opacity=75 fade=50 tint=60 flow=50
 #                            blocked too: color=white|red noise=on|off noise_level=50 blur=10 pixels=26 pixel_strength=100 detail=110 brightness=70 edge=2 glow=100 grid=50 confidence=3
 #                            (mosh-background is short for: mosh-person area=background)
-#                            karaoke = also start the karaoke on it (any task); takes tempo= intro= lead=
 #   vis source youtube <link> | video <file in ~/Videos> [sound=on|off] [output=pi|pc] [delay=300] | black | off
+#   vis source sound on|off  mute or unmute the playing source, without starting it again
+#                            youtube ... loop=30: go through all YouTube choices (source/source.py YOUTUBE) every 30 s, no sound
 #                            black = a black screen as the picture (the effects and Chimera still lie on it)
 #                            vis source pause|play|restart   a saved video: pause it, go on, or from the start
 #                            a YouTube stream or a saved video instead of the camera, as the picture when no effect runs
@@ -24,15 +25,12 @@
 #                            Chimera sings, as a layer on whatever runs, also the plain camera (chimera/stream.py). It stays on when
 #                            the effect below changes. "on" loads the song and shows its text; play = sing, or go on after a pause;
 #                            restart = from the start. name=value alone changes it while it is on:
-#                            song=agony voice=male|female|child ring=off|on view=head|body|flat back=visuals|none|<file in ~/Videos>
+#                            song=agony voice=male|female ring=off|on view=head|body|flat back=visuals|none|<file in ~/Videos>
 #                            mode=song|live output=pi|pc singer=100 music=on|off music_level=50 delay=540
-#   vis karaoke on|off [tempo=100] [intro=35] [lead=0.5]
-#                            lyrics + click track on whatever is running, without restarting it
-#                            (the song starts from the beginning; lead = s the lyrics run ahead of the sound)
 #                            The person effects (trail, mosh-person, body-swap, blocked) change into each other
 #                            without a restart; every other change of effect restarts the picture
 #   vis switch <task> [name=value ...]
-#                            only that change, between two person effects: the karaoke and the look stay as they are
+#                            only that change, between two person effects: the singer and the look stay as they are
 #   vis set name=value ...   change settings of the running effect without restarting it (mosh-person:
 #                            area=background quality=12 ...)
 #   vis preview [task] [name=value ...] | off
@@ -54,8 +52,9 @@ LOGS=$V/logs
 HOST=192.168.1.18
 mkdir -p "$RUN" "$LOGS"
 
-# Karaoke, the singer and the VHS look are separate steps after a task, not tasks themselves:
-#   task's stream -> karaoke/karaoke_stream.py -> /aw-karaoke -> chimera/stream.py -> /aw-singer -> fx/vhs.py -> /aw-vhs   (each one optional)
+# The singer and the VHS look are separate steps after a task, not tasks themselves:
+#   task's stream -> chimera/stream.py -> /aw-singer -> fx/vhs.py -> /aw-vhs   (each one optional)
+# (The old karaoke step, karaoke/karaoke_stream.py -> /aw-karaoke, was removed on 2026-12-29; it is in Git.)
 # The singer is not stopped with its task: it is moved to the next one (follow_singer), so the song goes on.
 # run/<step>.src says which task the step is on, run/vhs.look which look. They stop together with their task.
 
@@ -86,13 +85,12 @@ cmd_of()  { echo "${T[$1]#*|}"; }
 running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
 known()   { [ -n "${T[$1]}" ] || { echo "Unknown task '$1'. Run: vis list"; exit 1; }; }
 
-step_on() { running "$1" && cat "$RUN/$1.src"; }   # the task that step (karaoke or vhs) is on now, if any
+step_on() { running "$1" && cat "$RUN/$1.src"; }   # the task that step (singer or vhs) is on now, if any
 on()      { [ "$(step_on "$1")" = "$2" ]; }        # is this step on this task?
-lyrics_path() { if on karaoke "$1"; then echo aw-karaoke; else path_of "$1"; fi; }   # the task, before the singer
-singer_path() { if on singer "$1"; then echo aw-singer; else lyrics_path "$1"; fi; }  # before the look
+singer_path() { if on singer "$1"; then echo aw-singer; else path_of "$1"; fi; }  # before the look
 # What Chimera plays behind itself: the visuals below it; while a Source video plays, nothing (black): then the stage lays
 # Chimera over the video and the effect itself, black as see-through (stage/stage.py, GLOW).
-singer_below() { if running source; then echo ""; else lyrics_path "$1"; fi; }
+singer_below() { if running source; then echo ""; else path_of "$1"; fi; }
 out_path()    { if on vhs "$1"; then echo aw-vhs; else singer_path "$1"; fi; }       # what to watch for a task
 source_up() {   # the source's stream is there: with no effect running it is the picture, so the steps follow it. $1: VHS look
   if running singer; then follow_singer "$(cat "$RUN/singer.src")"; fi    # Chimera now on black, laid over the video
@@ -154,7 +152,7 @@ become() {   # old new name=value ...: the running person effect turns into anot
   said=$(grep -E '^(Changed|Ignored): ' "$log" | tail -1)
   case "$said" in "Changed: effect=$new"*) ;; *) echo "$new did not start: ${said:-$old does not answer}"; return 1 ;; esac
   mv "$RUN/$old.pid" "$RUN/$new.pid"; mv "$log" "$LOGS/$new.log"
-  for step in karaoke singer vhs projector; do
+  for step in singer vhs projector; do
     if [ "$(cat "$RUN/$step.src" 2>/dev/null)" = "$old" ]; then echo "$new" > "$RUN/$step.src"; fi
   done
   if [ "$new" = mosh-person ]; then note_area area=person "$@"; fi
@@ -162,12 +160,11 @@ become() {   # old new name=value ...: the running person effect turns into anot
 }
 
 stop_task() {
-  # The karaoke and the look go when their task goes; the singer stays, see follow_singer.
-  case "$1" in vhs|karaoke|singer|projector) ;;
+  # The look goes when its task goes; the singer stays, see follow_singer.
+  case "$1" in vhs|singer|projector) ;;
     preview) rm -f "$RUN"/live.{preview,ready} "$RUN/preview.ready" ;;   # not live.set: the effect may not have read it yet
     *)
     if on vhs "$1"; then stop_task vhs; fi
-    if on karaoke "$1"; then stop_task karaoke; fi
     if running "$1" && person "$1"; then rm -f "${RUN:?}"/live.{set,preview,ready}; fi ;;
   esac
   if [ "$1" = projector ]; then pkill -f "^ffplay .*vis-projector" 2>/dev/null; fi   # also one that is about to be replaced
@@ -230,35 +227,17 @@ wait_stream() {   # path seconds [task: stop waiting if it exits]
   local end=$(( SECONDS + $2 ))
   while [ $SECONDS -lt $end ]; do
     [ -n "$3" ] && ! running "$3" && return 1
-    timeout 5 ffprobe -v quiet -rtsp_transport tcp -i "rtsp://127.0.0.1:8554/$1" && return 0
+    timeout 10 ffprobe -v quiet -rtsp_transport tcp -i "rtsp://127.0.0.1:8554/$1" && return 0   # 10: a paused video sends 5 pictures a second
     sleep 0.5
   done
   return 1
 }
 
-karaoke_word() {   # tempo= intro= lead= -> settings for the karaoke; fails on any other word
-  local name=${1%%=*} value=${1#*=}
-  case "$name" in tempo|intro|lead) ;; *) return 1 ;; esac
-  [[ $1 == *=* && $value =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "$name needs a number, e.g. $name=1"; exit 1; }
-  export "KARAOKE_${name^^}=$value"
-}
-
-start_karaoke() {   # task: (re)start the lyrics, from the beginning of the song, on a running task
-  stop_task karaoke >/dev/null
-  setsid "$PY" "$V/karaoke/karaoke_stream.py" "$(path_of "$1")" >"$LOGS/karaoke.log" 2>&1 < /dev/null &
-  echo $! > "$RUN/karaoke.pid"; echo "$1" > "$RUN/karaoke.src"
-  if wait_stream aw-karaoke 30 karaoke; then echo "Karaoke on $1 -> http://$HOST:8889/aw-karaoke"
-  else echo "The karaoke did not start, see: vis log karaoke"; tail -5 "$LOGS/karaoke.log"; stop_task karaoke >/dev/null; return 1; fi
-}
-
-set_steps() {   # task on|off|keep look|off: put the karaoke and the look on a running task, and move the singer to it
+set_steps() {   # task look|off: put the look on a running task, and move the singer to it
   local ok=0
-  if [ "$2" != keep ]; then
-    stop_task vhs >/dev/null                         # it reads the karaoke's stream, so it has to start after it
-    if [ "$2" = on ]; then start_karaoke "$1" || ok=1; else stop_task karaoke >/dev/null; fi
-  fi
+  stop_task vhs >/dev/null
   follow_singer "$1"
-  if [ "$3" = off ]; then stop_task vhs >/dev/null; else start_look "$1" "$3" || ok=1; fi
+  if [ "$2" != off ]; then start_look "$1" "$2" || ok=1; fi
   return $ok
 }
 
@@ -289,7 +268,7 @@ start_look() {   # task look: (re)start the VHS look on a running task
   else echo "The VHS look did not start, see: vis log vhs"; tail -5 "$LOGS/vhs.log"; stop_task vhs >/dev/null; return 1; fi
 }
 
-reproject() {   # the karaoke or the look changed: point the open projector window at the right stream of the task it shows
+reproject() {   # the look changed: point the open projector window at the right stream of the task it shows
   running projector || return 0
   local t; t=$(cat "$RUN/projector.src" 2>/dev/null); [ -n "$t" ] || t=$(current)
   if [ "$t" = "$1" ]; then project "$t"; fi
@@ -304,12 +283,12 @@ stage_video() {   # what the stage plays under the camera layer: the Source's sh
   esac
 }
 
-project() {   # task -> the projector (HDMI): the stage window (stage/stage.py), with the karaoke and VHS look if they are on
+project() {   # task -> the projector (HDMI): the stage window (stage/stage.py), with the VHS look if it is on
   # The stage stays open and follows run/stage.{video,layer,layout}: changing what it shows needs no new window.
   set -- "$(base_of "$1")"
   local path; path=$(out_path "$1")
   if running source; then                       # the sharp video, the effect on it, and Chimera on top as its own layer
-    path=$(lyrics_path "$1")
+    path=$(path_of "$1")
     if running singer; then echo "rtsp://127.0.0.1:8554/aw-singer" > "$RUN/stage.chimera"; else : > "$RUN/stage.chimera"; fi
   else : > "$RUN/stage.chimera"; fi
   if [ "$path" = aw-source ]; then : > "$RUN/stage.layer"      # the Source alone: its sharp version is the whole picture
@@ -328,6 +307,16 @@ project() {   # task -> the projector (HDMI): the stage window (stage/stage.py),
 if [ "$2" = mosh-background ]; then       # old name
   case "$1" in start|show|preview|switch) set -- "$1" mosh-person area=background "${@:3}" ;; *) set -- "$1" mosh-person "${@:3}" ;; esac
 fi
+# Every command that changes something is written down, for the dashboard's Log box (not status, list or log, which the
+# dashboard asks for every few seconds). Kept to its last 500 lines.
+case "$1" in
+  status|list|log|help|-h|--help|"") ;;
+  *) if [ "$1" != source ] || [ -n "$2" ]; then
+       printf '%s  vis %s\n' "$(date '+%H:%M:%S')" "$*" >> "$LOGS/commands.txt"
+       [ "$(wc -l < "$LOGS/commands.txt")" -gt 1000 ] && { tail -500 "$LOGS/commands.txt" > "$LOGS/commands.txt.new"; mv "$LOGS/commands.txt.new" "$LOGS/commands.txt"; }
+     fi ;;
+esac
+
 case "$1" in
   list|"")
     echo "Tasks (vis start <task>):"
@@ -336,9 +325,6 @@ case "$1" in
     echo "  vis start trail ntsc      start with the VHS look (fx/presets/default.json)"
     echo "  vis start mosh heavy      start with the strong VHS look (fx/presets/heavy.json)"
     echo "  vis vhs on|heavy|off      switch it on what is running, without a restart"
-    echo "Karaoke: off by default, works on every task."
-    echo "  vis start trail karaoke   start with the lyrics; settings: tempo=150 intro=37 lead=0.5"
-    echo "  vis karaoke on|off        switch it on what is running, without a restart (same settings)"
     echo "Change settings while it runs: vis set quality=12 | only in a preview: vis preview quality=12"
     echo "Try another effect next to the running one: vis preview mosh-person | vis start mosh-person from-preview | vis preview off"
     echo "mosh-person takes settings too, e.g.: vis start mosh-person area=inside quality=12 repeat=6"
@@ -350,23 +336,20 @@ case "$1" in
     echo "Singer: off by default, a layer on every task, which stays when the task changes."
     echo "  vis singer on|off         on = the song loaded, its text on screen; then: vis singer play|pause|restart"
     echo "  settings, also alone while it is on:"
-    echo "  song=agony voice=male|female|child ring=off|on view=head|body|flat back=visuals|none|(file in ~/Videos) output=pi|pc singer=100 music=on|off music_level=50 delay=540"
+    echo "  song=agony voice=male|female ring=off|on view=head|body|flat back=visuals|none|(file in ~/Videos) output=pi|pc singer=100 music=on|off music_level=50 delay=540"
     echo "blocked: color=white|red noise=on|off noise_level=50 blur=10 pixels=26 pixel_strength=100 detail=110 brightness=70 edge=2 glow=100 grid=50 confidence=3"
     ;;
   start)
-    task=$2; shift 2; look=off; karaoke=off  # default: no VHS look, no karaoke
+    task=$2; shift 2; look=off               # default: no VHS look
     if [ "$task" = ntsc ]; then              # old name: the camera feed with the VHS look
       task=feed; look=default
       for t in $ORDER; do [ "$t" != feed ] && stop_task "$t"; done
     fi
     known "$task"
     FX_SET=""; keep=no
-    unset KARAOKE_TEMPO KARAOKE_LEAD KARAOKE_INTRO
     for word in "$@"; do
       case "$word" in
-        karaoke) karaoke=on ;;
         from-preview) keep=yes ;;            # it runs as a preview: keep it, with the settings it has there
-        tempo=*|lead=*|intro=*) karaoke_word "$word" ;;
         ntsc=off) look=off ;;
         *=*) case "$task" in
                trail|mosh-person|body-swap|blocked) FX_SET="$FX_SET $word" ;;
@@ -380,7 +363,7 @@ case "$1" in
     if [ "$task" = mosh-person ]; then note_area area=person $FX_SET; fi
     if [ $keep = yes ] && [ "$(previewing)" = "$task" ] && [ -f "$RUN/preview.ready" ]; then
       mv "$RUN/preview.pid" "$RUN/$task.pid"; mv "$LOGS/preview.log" "$LOGS/$task.log"; rm -f "$RUN"/preview.*
-      ok=0; set_steps "$task" $karaoke "$look" || ok=1
+      ok=0; set_steps "$task" "$look" || ok=1
       if running projector; then project "$task"; fi         # first the new picture, then the old effect goes
       for t in $ORDER; do [ "$t" != feed ] && [ "$t" != "$task" ] && stop_task "$t"; done
       echo "Started $task (from the preview) -> http://$HOST:8889/$(path_of "$task")"
@@ -393,8 +376,8 @@ case "$1" in
       become "$now" "$task" "${words[@]}" || exit 1
       stop_task preview >/dev/null
       had=off; if on vhs "$task"; then had=$(cat "$RUN/vhs.look"); fi
-      if [ $karaoke = on ] || on karaoke "$task" || [ "$had" != "$look" ]; then
-        ok=0; set_steps "$task" $karaoke "$look" || ok=1
+      if [ "$had" != "$look" ]; then
+        ok=0; set_steps "$task" "$look" || ok=1
         reproject "$task"; exit $ok
       fi
       exit 0
@@ -404,12 +387,11 @@ case "$1" in
       for t in $ORDER; do [ "$t" != feed ] && stop_task "$t"; done
     fi
     need_feed
-    if [ "$task" = feed ]; then              # the feed itself keeps running; only its karaoke and look change
+    if [ "$task" = feed ]; then              # the feed itself keeps running; only its look changes
       ok=0
-      if [ $karaoke$look != offoff ]; then set_steps feed $karaoke "$look" || ok=1
+      if [ "$look" != off ]; then set_steps feed "$look" || ok=1
       else
         if on vhs feed; then stop_task vhs >/dev/null; fi
-        if on karaoke feed; then stop_task karaoke >/dev/null; fi
         follow_singer feed
       fi
       reproject feed
@@ -421,7 +403,7 @@ case "$1" in
     p=$(path_of "$task")
     if wait_stream "$p" 40 "$task"; then
       echo "Started $task -> http://$HOST:8889/$p"
-      ok=0; set_steps "$task" $karaoke "$look" || ok=1
+      ok=0; set_steps "$task" "$look" || ok=1
       if running projector; then project "$task"; fi  # projector follows the new effect
       exit $ok
     else echo "$task did not start (stopped, or no stream after 40 s), see: vis log $task"; tail -5 "$LOGS/$task.log"; exit 1; fi
@@ -470,6 +452,11 @@ case "$1" in
   source)
     shift; kind=$1
     case "$kind" in
+      sound)                                            # Audio on/off while it plays: source.py mutes it, the video goes on
+        [ "$2" = on ] || [ "$2" = off ] || { echo "Use: vis source sound on|off"; exit 1; }
+        running source || { echo "No source is playing"; exit 1; }
+        echo "$2" > "$RUN/source.sound"; sed -i "s/ sound=\(on\|off\)/ sound=$2/" "$RUN/source.args" 2>/dev/null
+        echo "Source: sound $2"; exit 0 ;;
       pause|play|restart)                               # a saved video: source.py and the stage follow run/source.control
         running source && grep -q '^video ' "$RUN/source.what" || { echo "No saved video is playing"; exit 1; }
         echo "$kind" > "$RUN/source.control"
@@ -478,7 +465,7 @@ case "$1" in
       off)
         running source || { echo "The camera is the source already"; exit 0; }
         look=""; if on vhs source; then look=$(cat "$RUN/vhs.look"); fi
-        stop_task source >/dev/null; rm -f "${RUN:?}/source.what"; echo "Source: the camera"
+        stop_task source >/dev/null; rm -f "${RUN:?}/source.what" "$RUN/source.args"; echo "Source: the camera"
         need_feed
         if running singer && [ "$(step_on singer)" = source ]; then follow_singer feed
         elif running singer; then follow_singer "$(cat "$RUN/singer.src")"; fi    # the visuals behind Chimera again
@@ -494,7 +481,9 @@ case "$1" in
     stop_task source >/dev/null
     need_feed                                           # the effects and the dashboard still count on the camera
     setsid "$PY" "$V/source/source.py" "$@" >"$LOGS/source.log" 2>&1 < /dev/null &
-    echo $! > "$RUN/source.pid"; echo "${*:1:2}" > "$RUN/source.what"
+    echo $! > "$RUN/source.pid"; echo "${*:1:2}" > "$RUN/source.what"; echo "$*" > "$RUN/source.args"
+    every=$(printf '%s\n' "$@" | sed -n 's/^loop=\([1-9][0-9]*\)$/\1/p')
+    if [ "$kind" = youtube ] && [ -n "$every" ]; then echo "$every" > "$RUN/source.loop"; else rm -f "$RUN/source.loop"; fi
     sleep 2
     if grep -q "stream-ready version" "$LOGS/source.log"; then   # a new video: its stream-ready version is made first
       echo "Source: $kind -> http://$HOST:8889/aw-source, once its stream-ready version is made (a few minutes, only this once)"
@@ -529,20 +518,6 @@ case "$1" in
     if on vhs "$task"; then start_look "$task" "$(cat "$RUN/vhs.look")" >/dev/null; fi    # it reads what is below it
     reproject "$task"
     ;;
-  karaoke)
-    state=${2:-on}
-    case "$state" in on|off) shift 2 2>/dev/null || shift ;; *) state=on; shift ;; esac
-    for word in "$@"; do karaoke_word "$word" || { echo "Unknown word '$word'. Use: vis karaoke on|off [tempo=] [intro=] [lead=]"; exit 1; }; done
-    if [ $state = off ]; then
-      task=$(step_on karaoke); [ -n "$task" ] || { echo "The karaoke is already off"; exit 0; }
-    else
-      task=$(current); running "$task" || { echo "Nothing is running. Start something with it: vis start feed karaoke"; exit 1; }
-    fi
-    look=off; if on vhs "$task"; then look=$(cat "$RUN/vhs.look"); fi
-    set_steps "$task" $state "$look"; ok=$?
-    [ $state = off ] && echo "Karaoke off"
-    reproject "$task"; exit $ok
-    ;;
   status)
     any=0
     for t in $ORDER; do
@@ -550,8 +525,8 @@ case "$1" in
     done
     running mosh-person && echo "mosh-person area: $(cat "$RUN/mosh-person.area" 2>/dev/null)"
     running source && echo "source $(cat "$RUN/source.what") -> http://$HOST:8889/aw-source"
+    running source && [ -s "$RUN/source.loop" ] && echo "source loop every $(cat "$RUN/source.loop") s"
     running singer && echo "singer on $(step_on singer) -> http://$HOST:8889/aw-singer"
-    running karaoke && echo "karaoke on $(step_on karaoke) -> http://$HOST:8889/aw-karaoke"
     running vhs && echo "VHS look $(cat "$RUN/vhs.look") on $(step_on vhs) -> http://$HOST:8889/aw-vhs"
     if [ -f "$RUN/preview.ready" ] && running preview; then t=$(previewing); echo "preview of $t -> http://$HOST:8889/$(path_of "$t")"
     elif [ -f "$RUN/live.ready" ] && person "$(current)"; then
@@ -577,6 +552,6 @@ case "$1" in
       "") echo "Projector layout: $(cat "$RUN/stage.layout" 2>/dev/null || echo full)" ;;
       *) echo "Use: vis layout full|camera"; exit 1 ;;
     esac ;;
-  log)  [ "$2" = vhs ] || [ "$2" = karaoke ] || [ "$2" = singer ] || [ "$2" = source ] || [ "$2" = preview ] || known "$2"; tail -n "${3:-30}" "$LOGS/$2.log" ;;
-  *)    sed -n '2,46p' "$0"; exit 1 ;;
+  log)  [ "$2" = vhs ] || [ "$2" = singer ] || [ "$2" = source ] || [ "$2" = preview ] || known "$2"; tail -n "${3:-30}" "$LOGS/$2.log" ;;
+  *)    sed -n '2,44p' "$0"; exit 1 ;;
 esac

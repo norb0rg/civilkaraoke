@@ -1,0 +1,49 @@
+# From "johanna svensson o helga natt (chords vocals)" (three screenshots of a tenor + piano score, Adolphe Adam), written an
+# octave lower as sung (tenor clef). Key D major. The score's triplet feel is written as .667 + .333.
+# Words exactly as in the karaoke PDF (Swedish; the score has a few other spellings: "begte", "Fräll-sarn", "häl så").
+# The refrain's "he--lga", "na--tt", "frä--lsning" are spelled as in the PDF so the scrolling text finds those lines;
+# sing.py drops the dashes before Chimera reads the word.
+# Form: the score's bars 1-31 twice (repeat sign at bar 31; verse 2 is the score's second lyric line), then its last bar.
+# This is the sheet version (score timing, score key). fit_cover.py times it to the cover's vocal stem and writes songs/o-helga-natt.song.
+title: O helga natt
+artist: Johanna Svensson
+bpm: 60
+track start: 12.4375
+time: 4/4
+bars: 63
+sheet: lyrics chords.pdf
+track: backtrack no vocals.mp3
+track vocals: original.mp3
+
+[Intro]
+{72/64} _/4.5 |
+
+[Vers 1]
+{67/64} _/1.1183 _/0.7459 O/0.3316/B3 hel-/0.9959/B3 ~/0.6642/B3 ga/0.3316/B3 | {77/64} natt,/1.2031/D4 ~/0.8025/D4 o/0.4006/D4 hel-/0.8224/E4 ga/0.4106/E4 stund/0.7159/C4 för/0.4574/E4 | {75/64} värl-/2.3737/G4 den,/0.7717/D4
+då/0.3853/D4 Gu-/0.738/B3 da-/0.4189/A3 | {74/64} män-/1.3755/G3 skan/0.8373/B3 till/0.3987/C4 jor-/1.0167/D4 den/0.6778/C4 steg/0.319/A3 | {54/64} ned!/1.6875/G3 _/1.6875 |
+{65/64} _/1.6894 För/1.1866/B3 att/0.7914/B3 för-/0.3951/B3 | {77/64} so-/1.2429/D4 ~/0.829/D4 na/0.4139/D4 värl-/0.7826/E4 dens/0.3907/E4 brott/0.4375/C4 och/0.7159/E4 | {78/64} syn-/2.4074/G4 der,/0.9099/D4
+för/0.4543/D4 oss/0.2809/C#4 han/0.8225/B3 | {77/64} dö-/1.2484/F#4 dens/0.7652/D4 ~/0.3423/E4 smär-/0.9061/F#4 ta/1.0672/G4 ~/0.4833/F#4 | {71/64} led./2.1914/B3 _/1.0957 _/0.7308
+Och/0.4195/D4 | {63/64} hop-/1.2468/D4 pets/0.6331/E4 strå-/1.3652/A3 le/0.6925/D4 | {70/64} går/0.625/E4 i-/0.7661/D4 ge-/0.2823/G4 nom/0.746/B3 värl-/0.8065/E4 den,/0.7665/D4
+och/0.3827/D4 | {71/64} lju-/1.1394/D4 set/1.1593/E4 skim-/0.9794/A3 rar/1.1593/D4 | {63/64} ö-/0.2386/E4 ver/0.7557/D4 land/0.2188/G4 och/0.7955/B3 hav./1.929/D4 |
+
+[Refräng]
+{70/64} Folk,/3.6726/G4 fall/0.4685/F#4 nu/0.2339/E4 | {66/64} ne-/1.9351/G4 ~/0.9676/F#4 der,/0.3222/F#4 _/0.3222 och/0.5779/F#4 | {67/64} häl-/1.8481/A4 ~/0.6163/A4 sa/0.4304/E4 glatt/0.8622/E4 din/0.4304/E4 | {65/64} fri-/1.9428/G4 het./0.9714/G4 _/0.6479
+O/0.5003/G4 | {67/64} he---/2.0938/B4 ~/1.2081/A4 _/0.3018 lga/0.5838/D4 | {63/64} na--tt,/2.6051/G4 ~/0.2983/F#4 du/1.0341/E4 | {111/64} frä---/4.0493/D4 ~/1.3504/D4 lsning/0.6742/D4 åt/0.7818/E4 oss/0.0818/D4 | {24/64} gav./0.7358/D4 _/0.1636
+O/0.6006/G4 | {64/64} he---/2.7872/A4 ~/0.3094/A4 _/0.3094 lga/0.5941/D4 | {56/64} na--tt,/2.0383/B4 ~/1.0192/B4 du/0.4425/A4 | {97/64} fräls-/1.9317/G4 ~/1.2884/G4 ning/0.6432/G4 åt/2.0017/F#4 oss/0.1317/G4 ~/0.0657/A4 | {12/64} gav./0.375/G4 _/0.375 |
+{13/64} _/0.8125 | {13/64} _/0.8125 | {12/64} _/0.75 | {13/64} _/0.8125 |
+{13/64} _/0.8125 |
+
+[Vers 2]
+{43/64} _/0.1972 _/0.1315 Ty/0.3367/B3 Fräl-/1.0111/B3 ~/0.6744/B3 sarn/0.3367/B3 | {77/64} kros-/1.2031/D4 ~/0.8025/D4 sat/0.4006/D4 vå-/0.8224/E4 ra/0.4106/E4 tun-/0.7955/C4 ga/0.3778/E4 | {74/64} bo-/2.3922/G4 jor./0.718/D4
+Vår/0.3585/D4 jord/0.3588/B3 är/0.7974/A3 | {80/64} fri,/1.46/G3 him-/0.74/B3 len/0.42/C4 öp-/1.04/D4 pen/1.02/C4 nu/0.32/A3 | {53/64} är/1.6563/G3 _/1.6562 |
+{88/64} _/1.6553 U-/1.9223/B3 ti/1.2822/B3 din/0.6401/B3 | {54/64} slav/0.4219/D4 ~/0.2814/D4 du/0.1405/D4 ser/0.8576/E4 en/0.4281/E4 äls-/0.7031/C4 kad/0.5424/E4 | {77/64} bro-/1.8494/G4 der,/1.0611/D4
+och/0.5298/D4 se,/0.517/C#4 din/0.8551/B3 | {97/64} o-/0.9204/F#4 vän/0.9604/D4 skall/0.5002/E4 bli/0.2001/F#4 dig/1.7207/G4 så/1.7607/F#4 | {48/64} kär./1.4011/B3 _/0.7005 _/0.4673
+Från/0.4312/D4 | {65/64} him-/1.2878/D4 len/0.8184/E4 brag-/1.018/A3 te/0.9382/D4 | {73/64} Fräl-/0.7388/E4 sa-/0.6989/D4 ren/0.1797/G4 oss/0.7787/B3 fri-/1.0383/E4 den,/0.7525/D4
+för/0.3757/D4 | {61/64} oss/1.1427/D4 han/0.6472/E4 ned-/1.1529/A3 steg/0.8697/D4 | {70/64} i/0.6393/E4 sin/0.6193/D4 stil-/0.3995/G4 la/0.839/B3 grav./1.8779/D4 |
+
+[Refräng]
+{69/64} Folk,/2.5755/G4 fall/1.0781/F#4 nu/0.6589/E4 | {68/64} ne-/0.9977/G4 ~/1.5689/F#4 der,/0.5225/F#4 _/0.5225 och/0.6385/F#4 | {67/64} häl-/1.7579/A4 ~/0.5863/A4 sa/0.4605/E4 glatt/0.9223/E4 din/0.4605/E4 | {98/64} fri-/1.9978/G4 het./0.9989/G4 _/0.6663
+O/2.462/G4 | {35/64} he---/0.8494/B4 ~/0.5661/A4 _/0.1414 lga/0.6306/D4 | {64/64} na--tt,/2.5859/G4 ~/0.2626/F#4 du/1.1515/E4 | {61/64} frä---/2.2155/D4 ~/0.7389/D4 lsning/0.3689/D4 åt/0.1187/E4 oss/0.3705/D4 | {75/64} gav./3.3765/D4 _/0.7507
+O/0.5603/G4 | {114/64} he---/5.3451/A4 ~/0.5933/A4 _/0.5933 lga/0.5933/D4 | {26/64} na--tt,/0.4228/B4 ~/0.2114/B4 du/0.9909/A4 | {88/64} fräls-/1.3248/G4 ~/0.8837/G4 ning/0.4412/G4 åt/1.6058/F#4 oss/0.8301/G4 ~/0.4144/A4 | {158/64} gav./7.5944/G4 _/2.2806 |
+{73/64} _/4.5625 | {73/64} _/4.5625 | {73/64} _/4.5625 | {73/64} _/4.5625 |
+{73/64} _/4.5625 |

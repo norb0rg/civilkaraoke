@@ -4,7 +4,7 @@ Transparent overlays, 1920×1080 PNG, to lay over a playing video. `<name>-previ
 the Skaraborgs Sista Riddare video; `sheet.jpg` shows all of them. Made by `designs/stills.py`
 (`./render.py stills`). Direction letters refer to `profiles/1-ink-sigil/PROFILE.md`.
 
-Rendered now: only `emblem-seal` (2026-12-17: the emblem-seal loop's seal held still, open loops black, no FOREVER).
+Rendered now: none of these (emblem-seal was dropped 2026-12-18). Round 5, after profile 2, is in `house/`.
 The others were round 1 and their renders are deleted; the code is kept (`./render.py stills <name>` makes one again).
 
 | Name | Direction | What |

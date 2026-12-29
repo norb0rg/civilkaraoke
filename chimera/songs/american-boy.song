@@ -1,4 +1,4 @@
-# From "estelle american boy (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# From "vocals.pdf" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
 # The spoken notes (x) of the raps are sung on the line they are written on (E). Words of bars 26-28, which the sheet prints over
 # the next staff, from the karaoke PDF.
 title: American Boy
@@ -7,7 +7,7 @@ bpm: 117
 time: 4/4
 bars: 140
 # the text that scrolls over a video
-sheet: ~/Music/estelle/estelle american boy (karaoke).pdf
+sheet: lyrics chords.pdf
 
 [Intro]
 _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 | _/4 |

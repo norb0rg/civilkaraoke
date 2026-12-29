@@ -2,10 +2,11 @@
 """
 Karaoke lyrics over a picture, timed from the score at a fixed tempo, with a click track.
 
-Used by karaoke_stream.py (vis: "vis karaoke on", "vis start trail karaoke"). It plays the click track on the Pi's
-audio output and draws the lyrics on every outgoing frame, with a count-in before the first line.
+Kept as an asset since 2026-12-29: the live karaoke step (karaoke_stream.py, "vis karaoke", the Karaoke box on the
+Visuals tab) was removed and is in Git. Now used by ~/vision/experiments/skaraborg_clip.py, which renders the lyrics
+onto the Skaraborgs video (140.5 bpm, first word at 36 s). Run live, it plays the click track on the Pi's audio output.
 
-Settings come from the environment (vis sets them from the words tempo= lead= intro=):
+Settings come from the environment:
   KARAOKE_SONG    song file (default: bortom_allt.song next to this file)
   KARAOKE_TEMPO   beats per minute (vis: tempo=90)
   KARAOKE_LEAD    seconds the lyrics run ahead of the sound, to make up for the stream's delay to the

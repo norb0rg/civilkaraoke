@@ -14,12 +14,13 @@ Code: `designs/loop_<name>.py` (each file starts with a description). Render: `.
 try changes fast with `./render.py loop <name> --sheet`. Check a file: `tools/check_loop.py loops/<name>.webm`
 (transparency, frame count, seam).
 
-## What is rendered now (2026-12-18)
+## What is rendered now (2026-12-18, after the user's pick)
 
-signal-echo, plum-haze, misprint-violet, liquid-oil (second try), globe-calm, liquid-flood, liquid-bloom,
-liquid-marble (not liked, out of the demo), liquid-veil, signal-color, globe-solo, globe-scan, riso-alive (calmer),
-misprint-stars, ticker-slow. The emblem seal is a still (`stills/emblem-seal.png`). Round 1's renders are deleted
-(their code is kept and can be rendered again); relic-procession, dot-logo and signal-mark are deleted, code too.
+The user kept eight: signal-echo, misprint-violet, globe-calm, signal-color, globe-solo, riso-alive, liquid-flood,
+misprint-stars. The renders of plum-haze, liquid-oil, liquid-bloom, liquid-marble, liquid-veil, globe-scan and
+ticker-slow, and the emblem-seal still, are deleted; their code is kept (globe-calm and globe-solo build on
+globe-scan's code). Round 1's renders are deleted too (code kept); relic-procession, dot-logo and signal-mark are
+deleted, code too. Next round (5) is stills after profile 2: `stills/house/`.
 
 ## Round 4 (2026-12-18)
 

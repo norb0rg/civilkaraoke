@@ -74,8 +74,34 @@ def load(path):
         s["end"] = sections[i + 1]["start"] if i + 1 < len(sections) else beat
     return {"id": path.stem, "title": head["title"], "artist": head["artist"], "bpm": float(head["bpm"]), "beats": beat,
             "trackStart": float(head.get("track start", 0)), "low": min(pitches), "high": max(pitches), "bars": bars,
-            "sheet": str(Path(head["sheet"]).expanduser()) if "sheet" in head else None, "sections": sections, "lines": lines,
-            "tracks": {k: str(Path(head[key]).expanduser()) for k, key in (("music", "track"), ("vocals", "track vocals")) if key in head}}
+            "sheet": media(head["sheet"], path.stem) if "sheet" in head else None, "sections": sections, "lines": lines,
+            "tracks": {k: media(head[key], path.stem) for k, key in (("music", "track"), ("vocals", "track vocals")) if key in head}}
+
+
+MEDIA = Path.home() / "Music/songs"     # one folder per song, named like the song's id: ~/Music/songs/<id>/
+
+
+def text_lines(one):
+    """The song's lyric lines as plain text, one string each."""
+    return ["".join(s["text"] + ("" if s["joined"] else " ") for s in l["syllables"]).strip() for l in one["lines"]]
+
+
+def lyrics_files(one):
+    """Where the song's scrolling text is kept: (~/Music/songs/<id>/lyrics.png, lyrics.json), and what it must be made from
+    (a code of the PDF's bytes and the song's words). Made once by video/sheet.py; again only if the PDF or the words change."""
+    import hashlib
+    code = hashlib.sha1()
+    if one["sheet"] and Path(one["sheet"]).exists():
+        code.update(Path(one["sheet"]).read_bytes())
+    code.update("\n".join(text_lines(one)).encode())
+    folder = MEDIA / one["id"]
+    return folder / "lyrics.png", folder / "lyrics.json", code.hexdigest()[:16]
+
+
+def media(name, song_id):
+    """A sheet or track path from a .song file: a bare name is in the song's folder, ~/Music/songs/<id>/."""
+    path = Path(name).expanduser()
+    return str(path if path.is_absolute() else MEDIA / song_id / path)
 
 
 if __name__ == "__main__":

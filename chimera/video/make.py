@@ -66,7 +66,7 @@ class Sheet:
 
     def __init__(self, pdf, song, lines, beside=False):
         """beside: the text stands to the right of the head."""
-        ink, places = sheet.load(pdf, lines)
+        ink, places = sheet.load(pdf, lines) if pdf else sheet.stored(song)
         k = (HEAD_WIDTH if beside else W * SHEET_WIDTH) / ink.shape[1]
         self.middle = H * (HEAD_LINE if beside else .5)
         ink = cv2.resize(ink, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC).clip(0, 1)
@@ -210,7 +210,7 @@ def main():
     a = a.parse_args()
     path = songs.SONGS / f"{a.song}.song"
     song = songs.load(path)
-    pdf = a.sheet or song["sheet"] or sys.exit("The song file has no sheet: in its head; give --sheet.")
+    pdf = a.sheet           # another PDF than the song's own; else the song's saved text (sheet.stored)
     lines = ["".join(s["text"] + ("" if s["joined"] else " ") for s in l["syllables"]).strip() for l in song["lines"]]
     text, big, loop = Sheet(pdf, song, lines, bool(a.chimera)), Big(song) if a.big else None, base_loop(a.base, a.skip)
     if a.chimera:

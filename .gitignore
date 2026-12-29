@@ -15,3 +15,4 @@ __pycache__/
 
 # Recordings of the user, only for testing the effects
 test-video/
+experiments/clip/

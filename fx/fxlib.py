@@ -443,8 +443,7 @@ def run_person_effect(name, settings):
     Two stages run at the same time on different frames:
       detector thread  camera, Hailo, turning its output into outlines   (frame N+1)
       main thread      the effect                                        (frame N)
-    Karaoke and the VHS look are not here: they are separate steps on the finished stream
-    (../karaoke/karaoke_stream.py, vhs.py).
+    The VHS look is not here: it is a separate step on the finished stream (vhs.py).
     """
     import queue
     from picamera2.devices import Hailo

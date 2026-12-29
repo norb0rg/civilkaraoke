@@ -3,8 +3,10 @@
 The PDF is a picture without text, but all its letters are equally wide. So each row gives its word lengths, and those are
 compared with the song file: "Take a pill" is 4 1 4. That finds every lyric line, in order, without reading letters.
 
-  sheet.py <song> <out.png> <out.json>      for the Singer tab: the text in white on nothing, and where each line and word is"""
+  sheet.py [<song> ...]      makes ~/Music/songs/<id>/lyrics.png (the text in white on nothing) and lyrics.json (where each line
+                             and word is), if missing or out of date; all songs without a name. The PDF itself is only the source."""
 import json
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -44,8 +46,9 @@ def lengths(row, cell):
     return [round((b - a) / cell + .15) for a, b in words(row, cell)]
 
 
-def load(pdf, lines):
-    """lines: the lyric lines as text. Gives (ink 0..1 as one long strip, [(top, bottom, [(from, to, top, bottom) of each
+def load(pdf, lines, split=()):
+    """lines: the lyric lines as text; split: the lines whose last word goes on at the start of the next line (the song file
+    may break a word, "bad-" | "dest", where the PDF has it whole: "baddest"). Gives (ink 0..1 as one long strip, [(top, bottom, [(from, to, top, bottom) of each
     word]) of each lyric line in it]).
 
     The song's words are followed in order through the PDF's rows: a row whose word lengths are the next words of the song
@@ -54,7 +57,13 @@ def load(pdf, lines):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["pdftoppm", "-r", str(DPI), "-gray", "-png", str(pdf), f"{tmp}/p"], check=True)
         pages = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(Path(tmp).glob("p-*.png"))]
-    stream = [(n, len(w)) for n, line in enumerate(lines) for w in line.split()]       # (line, letters) of every word
+    stream = []                                     # ([lines it is on], letters) of every whole word
+    for n, line in enumerate(lines):
+        for k, w in enumerate(line.split()):
+            if k == 0 and n - 1 in split and stream:
+                stream[-1] = (stream[-1][0] + [n], stream[-1][1] + len(w))
+            else:
+                stream.append(([n], len(w)))
     rows = [(page, a, b) for page in pages for a, b in rows_of(page)]
 
     def close(got, want):
@@ -97,9 +106,10 @@ def load(pdf, lines):
     for i, at, ws in used:
         top, bottom = where[i]
         for k, (x0, x1) in enumerate(ws):
-            line = places[stream[at + k][0]]
-            line[0] = top if line[0] is None else min(line[0], top); line[1] = bottom if line[1] is None else max(line[1], bottom)
-            line[2].append((x0 - left, x1 - left, top, bottom))
+            for n in stream[at + k][0]:             # a word the song file breaks lights up on both of its lines
+                line = places[n]
+                line[0] = top if line[0] is None else min(line[0], top); line[1] = bottom if line[1] is None else max(line[1], bottom)
+                line[2].append((x0 - left, x1 - left, top, bottom))
     known = [i for i, p in enumerate(places) if p[0] is not None]
     for i, p in enumerate(places):
         if p[0] is None:
@@ -150,20 +160,37 @@ def typeset(one, size=46):
     return np.asarray(picture, np.float32) / 255, places
 
 
+def stored(one):
+    """The song's scrolling text (ink 0..1, places), from ~/Music/songs/<id>/lyrics.png and .json; made there first if they are
+    missing or out of date (another PDF, or other words). A song without a PDF, or whose PDF doesn't match, gets its words in type."""
+    import song
+    png, places_file, code = song.lyrics_files(one)
+    try:
+        if json.loads(places_file.read_text()).get("from") != code:
+            raise FileNotFoundError
+    except (FileNotFoundError, ValueError):
+        try:
+            if not one["sheet"]:
+                raise SystemExit("no PDF")
+            split = {n for n, l in enumerate(one["lines"]) if l["syllables"][-1]["joined"]}
+            ink, places = load(one["sheet"], song.text_lines(one), split)
+        except SystemExit as why:
+            print(f"{one['id']}: drawn from the song file instead ({why})", file=sys.stderr)
+            ink, places = typeset(one)
+        picture = np.full((*ink.shape, 4), 255, np.uint8)
+        picture[:, :, 3] = np.round(ink * 255)
+        png.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(png.with_suffix(".part.png")), picture); png.with_suffix(".part.png").rename(png)
+        places_file.write_text(json.dumps({"from": code, "width": ink.shape[1], "height": ink.shape[0],
+                                           "lines": [[int(a), int(b), w] for a, b, w in places]}, default=int))
+    data = json.loads(places_file.read_text())
+    ink = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)[:, :, 3].astype(np.float32) / 255
+    return ink, [(a, b, [tuple(w) for w in ws]) for a, b, ws in data["lines"]]
+
+
 if __name__ == "__main__":
-    import sys
     sys.path.insert(0, str(Path(__file__).parent.parent))
     import song
-    one = song.load(song.SONGS / f"{sys.argv[1]}.song")
-    text = ["".join(s["text"] + ("" if s["joined"] else " ") for s in l["syllables"]).strip() for l in one["lines"]]
-    try:
-        if not one["sheet"]:
-            raise SystemExit("no PDF")
-        ink, places = load(one["sheet"], text)
-    except SystemExit as why:                   # no PDF, or its rows don't match the song file: the song file's own text
-        print(f"Drawn from the song file instead ({why})", file=sys.stderr)
-        ink, places = typeset(one)
-    picture = np.full((*ink.shape, 4), 255, np.uint8)
-    picture[:, :, 3] = ink * 255
-    cv2.imwrite(sys.argv[2], picture)
-    Path(sys.argv[3]).write_text(json.dumps({"width": ink.shape[1], "height": ink.shape[0], "lines": [[int(a), int(b), w] for a, b, w in places]}, default=int))
+    for name in sys.argv[1:] or [p.stem for p in sorted(song.SONGS.glob("*.song"))]:
+        stored(song.load(song.SONGS / f"{name}.song"))
+        print(name, "ok")

@@ -1,4 +1,4 @@
-# From "gorillaz dare (chords vocals)" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
+# From "vocals.pdf" (Ultimate Guitar, official), written an octave lower as sung (guitar notation). Format: see README.md
 # Bars 119-120 of the outro have notes (F, Eb, D) but no words: left as rests.
 title: Dare
 artist: Gorillaz
@@ -6,7 +6,7 @@ bpm: 120
 time: 4/4
 bars: 122
 # the text that scrolls over a video
-sheet: ~/Music/gorillaz/gorillaz dare (karaoke).pdf
+sheet: lyrics chords.pdf
 
 [Intro]
 _/.5 It's/.5/Bb3 co-/.25/Bb3 ming/.25/Bb3 up,/.5/Bb3 _/.5 it's/.5/Bb3 co-/.25/Bb3 ming/.25/Bb3 up/.5/Bb3 |

@@ -2,6 +2,7 @@
 """Render the Spice99 visuals.
 
   render.py stills [name ...] [--size 1920x1080]   still overlays -> stills/
+  render.py house [name ...]                        profile 2 stills -> stills/house/
   render.py loop <name> [--sheet] [--size 1280x720] one-minute loop -> loops/  (--sheet: six frames only, no video)
   render.py loops [name ...]                        all loops (or the ones named), one after the other
   render.py list                                    what there is
@@ -35,9 +36,13 @@ def size(s):
     return int(w), int(h)
 
 
-def render_stills(names, w, h):
-    from designs.stills import STILLS
-    out = os.path.join(HERE, 'stills')
+def render_stills(names, w, h, house=False):
+    if house:                                   # round 5: profile 2 (Whole House) -> stills/house/
+        from designs.stills_house import HOUSE as STILLS
+        out = os.path.join(HERE, 'stills', 'house')
+    else:
+        from designs.stills import STILLS
+        out = os.path.join(HERE, 'stills')
     os.makedirs(out, exist_ok=True)
     bd = video.Backdrop(start=0)
     tiles = []
@@ -83,6 +88,8 @@ def main():
     a = ap.parse_args()
     if a.what == 'stills':
         render_stills(a.names, *size(a.size or '1920x1080'))
+    elif a.what == 'house':
+        render_stills(a.names, *size(a.size or '1920x1080'), house=True)
     elif a.what == 'loop':
         render_loop(a.names[0], *size(a.size or '1280x720'), a.sheet)
     elif a.what == 'loops':
@@ -90,7 +97,9 @@ def main():
             render_loop(n, *size(a.size or '1280x720'), a.sheet)
     elif a.what == 'list':
         from designs.stills import STILLS
+        from designs.stills_house import HOUSE
         print('stills:', ' '.join(STILLS))
+        print('house: ', ' '.join(HOUSE))
         print('loops: ', ' '.join(LOOPS))
     else:
         ap.error('stills, loop, loops or list')

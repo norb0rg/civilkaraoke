@@ -6,7 +6,6 @@ import json
 import mimetypes
 import re
 import queue
-import hashlib
 import subprocess
 import sys
 import threading
@@ -236,18 +235,19 @@ def send_track(h, path, kind="audio/mpeg"):
 
 
 def sheet(song, kind):
-    """The text of the song's PDF as a picture (kind .png) or where its lines and words are (.json); made once by video/sheet.py. None without a PDF."""
-    if not song["sheet"]:
-        return None
-    made_from = [Path(song["sheet"]), songs.SONGS / f"{song['id']}.song", HOME / "video/sheet.py"]
-    out = Path.home() / ".cache/karaoke" / ("sheet-" + hashlib.sha1("".join(f"{f}{f.stat().st_mtime_ns}" for f in made_from).encode()).hexdigest()[:12])
+    """The song's scrolling text as a picture (kind .png) or where its lines and words are (.json), from its folder
+    (~/Music/songs/<id>/lyrics.png, .json); video/sheet.py makes them only when missing or out of date."""
+    png, places, code = songs.lyrics_files(song)
     with sheets:
-        if not out.with_suffix(".json").exists():
-            out.parent.mkdir(parents=True, exist_ok=True)
-            run = subprocess.run([sys.executable, made_from[2], song["id"], f"{out}.png", f"{out}.json"], capture_output=True, text=True)
+        try:
+            fresh = json.loads(places.read_text()).get("from") == code
+        except (FileNotFoundError, ValueError):
+            fresh = False
+        if not fresh:
+            run = subprocess.run([sys.executable, HOME / "video/sheet.py", song["id"]], capture_output=True, text=True)
             if run.returncode:
                 raise RuntimeError(run.stderr.strip().splitlines()[-1])
-    return out.with_suffix(kind).read_bytes()
+    return (png if kind == ".png" else places).read_bytes()
 
 
 def videos():

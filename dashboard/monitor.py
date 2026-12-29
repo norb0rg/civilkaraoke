@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 RUN = Path("/home/norb0rg/vision/run")
-STEPS = ("karaoke", "vhs")           # the separate steps after an effect, see vis
+STEPS = ("vhs",)                       # the separate steps after an effect, see vis
 FEED = "rtsp://127.0.0.1:8554/aw-e600"
 EVERY = 2.0                          # seconds between measurements
 IDLE = 15.0                          # seconds without a page asking before it pauses
@@ -184,8 +184,21 @@ class Monitor:
     def _run_health(self):
         """Power, speed and Wi-Fi, also while no page is open, so the error log shows what happened meanwhile."""
         said, weak, had_wifi, alive = None, False, False, set()
+        source_errors = RUN.parent / "logs/source-errors.log"   # written by source/source.py (YouTube streams)
+        read_to = source_errors.stat().st_size if source_errors.exists() else 0
+        lately = {}                                          # error text -> when it was last put in the list
         while True:
             try:
+                if source_errors.exists() and source_errors.stat().st_size != read_to:
+                    with open(source_errors, errors="replace") as f:
+                        f.seek(read_to if source_errors.stat().st_size > read_to else 0)
+                        lines = f.read().splitlines()
+                        read_to = f.tell()
+                    for line in lines:
+                        text = "Source: " + line[21:].strip() if len(line) > 21 else line
+                        if time.time() - lately.get(text, 0) > 600:     # the same one again within 10 min: once
+                            lately[text] = time.time()
+                            self.errors.note(text, "source")
                 flags = power_flags()
                 if said is None and flags >> 16:
                     earlier = [t for bit, t in ((16, "low voltage"), (18, "slowdown"), (19, "overheating")) if flags >> bit & 1]
