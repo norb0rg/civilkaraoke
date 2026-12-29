@@ -5,12 +5,18 @@ played and Chimera's videos on top. This folder is the start of it.
 
 ## Starting it
 
-    cd C:\Users\User\Documents\repos\vision        # Mac: wherever the repo is
-    python pc/serve.py
+From the repo root, whichever machine you are on:
+
+    python pc/serve.py        # Windows
+    python3 pc/serve.py       # macOS
 
 It prints the address and opens the browser itself. **Ctrl-C** stops it. Another port:
 
-    PC_PORT=8071 python pc/serve.py                # Windows PowerShell: $env:PC_PORT=8071; python pc/serve.py
+    PC_PORT=8071 python3 pc/serve.py                 # macOS, and Git Bash on Windows
+    $env:PC_PORT=8071; python pc/serve.py            # Windows PowerShell
+
+Paths in this repo are written with forward slashes (`pc/serve.py`, `pc/index.html`), which both systems
+understand. Only `python` vs `python3` differs.
 
 Nothing is built or generated first — the page is plain HTML and is read from disk on every request
 (`Cache-Control: no-store`), so an edit shows on a reload. The server only serves this folder.

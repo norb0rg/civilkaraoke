@@ -15,6 +15,7 @@ Started 2026-12-29. Nothing on this page is done yet — the Mac is not in the l
 | BlackHole | virtual audio: Chimera's sound into Logic (VB-Cable does this on the PC). **Maybe not needed** — if Chimera runs as an AU inside Logic, the audio is already there | `brew install --cask blackhole-2ch` |
 | Logic Pro | drum backtrack, the Scripter parts | App Store |
 | ffmpeg | `fx/`, `source/` | `brew install ffmpeg` |
+| poppler | `chimera/prepare.py` renders the lyrics PDF with `pdftoppm` | `brew install poppler` |
 | Bun | only for rebuilding the voice app from `chimera/vendor/` | `brew install oven-sh/bun/bun` |
 
 ## Set up on the Mac

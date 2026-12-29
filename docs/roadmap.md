@@ -7,7 +7,7 @@ Windows PC, kept up to date as we build. The Mac's own list is `mac.md`; what to
 
 | What | Command | Notes |
 |---|---|---|
-| The local page (PC/Mac) | `python pc/serve.py` | http://localhost:8070, opens the browser; Ctrl-C stops it. Views: `v` video, `k` karaoke, `d` the Pi's dashboard |
+| The local page (PC/Mac) | `python pc/serve.py` (macOS: `python3`) | http://localhost:8070, opens the browser; Ctrl-C stops it. Views: `v` video, `k` karaoke, `d` the Pi's dashboard |
 | The Pi's dashboard | nothing — it is a service | http://192.168.0.10:8080; `systemctl --user restart vis-dashboard` on the Pi after changing `dashboard.py` |
 | Anything on the Pi | `ssh norb0rg@192.168.0.10 "~/vision/vis <command>"` | `vis status`, `vis start trail`, `vis stop`, `vis source youtube <link>` |
 

@@ -7,6 +7,7 @@ Kept up to date as we build. Mac-specific detail: `mac.md`.
 |---|---|---|---|
 | Python 3 | ✅ 3.14.5 | `brew install python` | `pc/serve.py`, `dashboard/`, `source/`, `chimera/` |
 | ffmpeg | ✅ on PATH | `brew install ffmpeg` | `fx/`, `source/`, karaoke video |
+| poppler (`pdftoppm`) | ❌ **missing** | `brew install poppler` | `chimera/prepare.py` renders the lyrics PDF to a picture; without it that step fails |
 | Git | ✅ 2.54 | Xcode tools or `brew install git` | the repo |
 | Chrome | ✅ | `brew install --cask google-chrome` | the projector page, Web MIDI |
 | Rust (cargo) | ✅ 1.101.0, GNU toolchain | `brew install rustup-init` → `rustup-init` | **only** the two jobs below |
